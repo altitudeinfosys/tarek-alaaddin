@@ -1,0 +1,120 @@
+---
+title: "Claude Can Put Your Chat Artifact in the Dock. It Is Still a Claude App."
+description: "Anthropic's Install as app turns artifacts into desktop apps. They still need the internet, burn your plan's usage, and nobody reviews them."
+date: "2026-11-28"
+category: "ai-tools"
+tags: ["claude", "anthropic", "artifacts", "desktop-apps", "install-as-app", "claude-desktop", "ai-tools"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+On November 24, 2026, Anthropic started rolling out a beta called Install as app. The pitch is simple: describe a tool to Claude, try it as an artifact, click Install as app, and it gets its own icon and window. It opens from the Dock on macOS or the Start menu on Windows. It looks like software you bought.
+
+It is not.
+
+The installed artifact still requires an internet connection and a Claude login. Every request it makes to Claude counts toward your plan's usage limits. Its content changes whenever the underlying artifact is updated, and permission prompts reset each time. Anthropic does not review apps before you install them.
+
+That gap between what Install as app looks like and what it actually is deserves a close read.
+
+## What Install as App Shipped
+
+Install as app is in beta on every Claude plan — Free, Pro, Max, Ultra, Team, and Enterprise. It requires Claude for Mac or Windows version 6.28899.0 or later. Linux, web, and mobile are not supported.
+
+The installation path is straightforward. Open an artifact in Claude Desktop, find the Install as app option, and the app appears alongside your other applications — on macOS it lands in a Claude Apps folder, and on Windows it gets a Start menu entry. No packaging. No code signing. No API key. The app runs on your Claude account, which means there is nothing to distribute and nothing to maintain separately.
+
+<Callout type="info">
+Not every artifact qualifies. Template artifacts — Claude Docs, Slides, and Sheets — cannot be installed. Neither can legacy artifacts or Cowork live artifacts. And HIPAA-ready organizations and hybrid deployments are excluded entirely.
+</Callout>
+
+Anthropic's own demo artifacts show the range of what is possible: Linnet, an image editor; Phosphor, a file manager; Sift, which sets folder rules; Tern, a terminal; and Vitals, a menu bar monitor for system performance. None of them needed a developer account or a build pipeline.
+
+## Still Tethered
+
+The first thing to understand is that an installed app is the same artifact, rendered in its own window by Claude Desktop. It is not compiled, exported, or made independent. You need to be online and signed in to Claude to open it.
+
+Close your laptop on a plane, and the app is gone until you reconnect. Let your Claude subscription lapse, and the icon in the Dock becomes decoration. The artifact and the app are the same thing with different chrome.
+
+This is not a minor caveat. Desktop applications have always meant software that works on your machine, with or without the internet. Install as app redefines the word to mean a persistent view of a cloud service. As [one analysis from totalum](https://totalum.app) noted, the result is essentially HTML wrapped in an Electron shim that leans on the main Claude app — not a standalone binary.
+
+For tools you use at a desk with reliable Wi-Fi, this may not matter. For anything you expected to reach on a train, in a coffee shop with spotty coverage, or during an ISP outage, it matters a lot.
+
+## Usage Costs Are Easy to Miss
+
+Every Claude request that an installed app makes counts toward your plan's usage limits. This is [stated in the official documentation](https://support.claude.com/en/articles/18516354) but easy to forget once the app is pinned to your Dock and you stop thinking of it as Claude.
+
+A dashboard that refreshes with Claude every few minutes is not just a utility — it is a budget decision. A file organizer running in the background is burning the same usage that your coding sessions need. And because the app looks like standalone software, the connection to your plan limits disappears from view.
+
+The more useful your installed app is, the more of your allocation it consumes.
+
+## Five Permissions, Three Levels
+
+Install as app introduces a permission system built around [five individual capabilities](https://support.claude.com/en/articles/18516354) that Anthropic groups into escalating levels of access.
+
+**Default** capabilities are browser-level. The app renders content, responds to clicks, and stays inside its own window.
+
+**App permissions** add four capabilities beyond the default: notifications while you use other apps, global keyboard shortcuts that work even when the app is not in focus, the ability to float over other windows, and adding a macOS menu bar item or Windows system tray icon. Apps with a tray or menu bar item keep running after their window closes.
+
+**Full access to this computer** is the level that changes the conversation. It lets the app run programs and read, change, or delete your files without asking each time. It includes all the app-level permissions above.
+
+<Callout type="warning">
+Full access is limited to apps you made or, on Team and Enterprise plans, apps made by people in your organization. If Claude cannot confirm who made the app, the permission request shows a warning.
+</Callout>
+
+The permission system is versioned. Each Allow covers one version of the app. After any update — including your own edits — Claude asks again. A Don't allow stays until you change it. This is a sensible baseline.
+
+But there is a known gap. If part of an app loads code from another website, that code can change without Claude asking you again. The permission covers the artifact as Claude sees it, not the external resources the artifact pulls in. This is the same class of supply-chain problem that package managers and app stores have been fighting for years, now transplanted into a system with no centralized review.
+
+## Nobody Reviews These
+
+Anthropic does not review apps before you install them. There is no app store and there is no review process. When you click Install as app and then Allow on the full-access permission, you are trusting the artifact's author — and everyone who can edit that artifact — with your files.
+
+On a personal account, this is your own judgment call. You wrote the artifact, or you got it from someone you trust.
+
+On a Team or Enterprise plan, the blast radius is wider. The admin controls exist — owners can toggle Install as app, App permissions, and Full access independently — but as [Tom Cuylaerts noted in his analysis on i-scoop](https://i-scoop.eu), the defaults differ:
+
+| Setting | Team Default | Enterprise Default |
+|---|---|---|
+| Install as app | On | Off |
+| App permissions | On | Off |
+| Full access | Off | Off |
+
+Enterprise starts locked down. Team starts open. For organizations on Team plans, this means employees can already install artifacts as apps and grant them notification and shortcut permissions before anyone in IT has thought about a policy.
+
+Anthropic offers MDM keys for managed devices — `isArtifactAppsEnabled`, `isArtifactAppPermissionsEnabled`, and `isArtifactAppFullAccessEnabled` — that override per-organization settings. These require Claude Desktop 6.6395.1 or later on macOS (via a configuration profile for `com.anthropic.claudefordesktop`) or 6.6395.0 on Windows (via a registry key under `HKLM\SOFTWARE\Policies\Claude`). The version numbers differ from the app version that enables Install as app itself (6.28899.0) because MDM support shipped separately.
+
+But MDM keys only help organizations that already manage their fleet. For individual Claude users who just got a one-click permission dialog offering full computer access, the guardrail is their own judgment.
+
+## Zero Data Retention Does Not Apply
+
+One detail buried in the documentation: Anthropic's zero data retention (ZDR) policy does not cover installed apps. If your organization selected ZDR for its Claude usage, that protection does not extend to artifacts running as installed apps. This is worth flagging for any team that chose ZDR for compliance reasons and assumes it covers everything Claude does.
+
+## What "App" Means Now
+
+The word app is doing a lot of work in Install as app. It means: a Claude artifact that opens in its own window, requires the internet and a Claude login, runs against your usage limits, can change whenever the underlying artifact is updated, and can request access to your entire filesystem.
+
+It does not mean: software you own, software that works offline, software that someone reviewed, or software that stops drawing from your plan when you close it.
+
+<Callout type="info">
+The permission system is a gate, not a rollback. When you give an installed app full access and later revoke it, the revocation stops future access. It does not undo changes already made to your files.
+</Callout>
+
+This is not a complaint. Install as app solves a real problem: artifacts that you use daily should not live inside a chat window. Giving them persistent presence, keyboard shortcuts, and notification capability makes them genuinely more useful. The Pomodoro timer in your menu bar is a better Pomodoro timer than the one you have to scroll past three conversations to find.
+
+But the gap between the icon in the Dock and the reality of what that icon represents is something every user should understand before they click Allow. An app store trains people to trust that someone checked. A Dock icon trains people to trust that the software is native and independent. Install as app delivers neither guarantee while wearing both uniforms.
+
+## What to Watch
+
+Three things will determine whether Install as app becomes a standard workflow or a governance headache:
+
+**Offline mode.** If Anthropic ships a way for installed apps to cache state and function without connectivity, the "app" label starts to earn its keep. Right now, the internet dependency is the gap between the promise and the product.
+
+**Review infrastructure.** As shared artifacts with full-access permissions move across organizations, the question of who checks what gets installed will grow louder. App stores exist for a reason, and Anthropic may eventually need something similar — especially as the boundary between artifact sharing and software distribution blurs.
+
+**Usage transparency.** If installed apps could show their own usage consumption, users would treat them like the cloud services they are instead of the native software they resemble. A number in the menu bar beats a surprise at the end of the month.
+
+Install as app is a real step. It makes artifacts more accessible and more useful. But the name asks you to think of these as apps in the way you have always thought of apps — independent, local, reviewed, yours. They are not that yet. They are Claude, in a window, in your Dock.
+
+---
+
+*Writing about AI tools, developer workflows, and what the marketing does not say. [Subscribe to the newsletter](/subscribe) to get the next one.*
