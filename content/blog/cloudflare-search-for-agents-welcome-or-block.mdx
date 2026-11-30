@@ -1,0 +1,127 @@
+---
+title: "Welcome AI Agents or Block Them? Cloudflare Shipped a Toggle."
+description: "Cloudflare's Search for Agents adds a search API to your domain so AI agents can query content instead of crawling. Costs, setup, and what to decide."
+date: "2026-11-29"
+category: "ai-tools"
+tags: ["cloudflare", "ai-agents", "search-for-agents", "ai-search", "web-infrastructure", "agent-readiness", "site-owners"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+On November 25, 2026, Cloudflare [launched Search for Agents](https://blog.cloudflare.com/search-for-agents/) — a dashboard toggle that builds a search index of your site and hands AI agents a documented API to query it. The feature is in beta on all Cloudflare plans, Free included.
+
+The question it forces is not technical. It is strategic: do you want AI agents to find your content through a structured search endpoint, or do you want them to keep crawling your pages one by one — or not reach them at all?
+
+## What Cloudflare Actually Shipped
+
+Search for Agents is not a chatbot, not a generated-answer service, and not a new CDN feature. It is an AI Search instance that Cloudflare creates for your domain.
+
+Here is the setup path. Your domain must already be onboarded to a Cloudflare account. In the dashboard, go to your zone's Overview page. Under Quick Actions, turn on Search for Agents. Review the default settings and the pricing notice, then confirm.
+
+Cloudflare then crawls and indexes your site. When the index is built, your domain gets a search endpoint at `https://yourdomain.com/.well-known/search`. That endpoint returns retrieved content in Markdown, with source references and relevance scores. It does not return a generated answer.
+
+That distinction matters. The agent already has a model and a conversation. It needs the relevant information from your site, not another model's attempt to answer on its behalf. Search for Agents gives it the raw material and lets the agent's own model do the synthesis.
+
+<Callout type="info">
+Search for Agents creates an AI Search instance named `search-for-agents-<ZONE_ID>`. You get the search endpoint automatically.
+</Callout>
+
+## How Agents Discover and Query Your Endpoint
+
+Discovery is automatic. Cloudflare injects `agent:instructions`, `agent:endpoint`, `agent:method`, and `agent:documentation` metadata into the `<head>` of your HTML responses. Any agent that reads your page's HTML can find the search endpoint without prior knowledge of your site.
+
+If you also have Markdown for Agents enabled — a separate Cloudflare feature that converts individual pages to Markdown on request — the same discovery information appears as YAML front matter when the request includes content-negotiation headers.
+
+Querying is straightforward. Agents can use a standard GET request with a `q` parameter:
+
+```http
+GET https://yourdomain.com/.well-known/search?q=deployment+configuration
+```
+
+Or they can use the HTTP QUERY method, defined in IETF RFC 10008, with either a plain-text or JSON body. RFC 10008 was published in June 2026, co-authored by James Snell of Cloudflare.
+
+The response comes back as Markdown, with source references and relevance scores. The agent gets passages from your actual pages, not summaries or rewrites.
+
+## This Is Not "Markdown Instead of Crawling"
+
+A common misread of Search for Agents is that it replaces crawling with Markdown. That is not quite right.
+
+Cloudflare still crawls your site. It needs to, because Search for Agents builds an index of your content. The default crawl uses the Discover parse type, which follows sitemaps and links. It crawls up to 100,000 pages, up to five link hops from the source URL, with subdomains off by default and a 24-hour sync interval.
+
+What changes is the path agents are encouraged to take. Instead of fetching page after page themselves and scraping content in whatever format your HTML delivers, they query the index once and get structured Markdown with relevance scores.
+
+Markdown for Agents is a different feature. It converts a single page to Markdown in real time when the request includes content-negotiation headers. Search for Agents retrieves relevant chunks from an index built across your whole site. They complement each other, but they are not the same thing.
+
+## What It Costs
+
+AI Search billing begins on December 1, 2026. A November 2 changelog entry confirmed that usage before that date is not charged — the original billing start of November 1 was postponed by one month.
+
+Every Cloudflare account includes, each month:
+
+- **5 million ingestion tokens** (using the cl100k_base tokenizer)
+- **10 GB-month of storage**
+- **1,000 semantic queries** (Search for Agents defaults to hybrid search, which falls in this bucket)
+- **1,000 full-text queries**
+
+Beyond those allotments, overage rates apply:
+
+| Usage | Rate |
+|-------|------|
+| Base ingestion | $0.75 per million tokens |
+| Image processing | Additional $0.50 per million tokens |
+| Storage | $2.00 per GB-month |
+| Semantic, vector, or hybrid queries | $0.75 per 1,000 queries |
+| Full-text queries | $0.10 per 1,000 queries |
+
+Workers Free and Workers Paid plans share the same monthly allotments, but the operational limits differ. Workers Free caps daily crawls at 500 pages and allows up to 100 AI Search instances. Workers Paid removes the daily crawl cap and raises the instance limit to 5,000.
+
+<Callout type="tip">
+For a modest blog or personal site, the included allotments are a reasonable starting point. But ingestion tokens for the initial crawl and the Workers Free daily crawl cap of 500 pages could matter for larger sites. Set a budget alert before you turn it on.
+</Callout>
+
+## Welcoming Agents Is Not the Same as Leaving the Door Open
+
+Search for Agents does not bypass your security controls. Cloudflare's documentation is explicit: requests to the `/.well-known/search` endpoint remain subject to your AI Crawl Control and WAF configurations.
+
+This means the choice is not binary. You can offer a search API to agents and still decide which agents may use it through the controls you already have. The search endpoint lives within your existing security perimeter, not outside it.
+
+Cloudflare has been building toward this for a while. Its Agent Readiness work, introduced in April 2026 and later integrated into the dashboard, was an earlier step in the same direction. Search for Agents builds on that foundation.
+
+## The Fork in the Road for Site Owners
+
+Site owners are facing a choice: restrict automated access or build structured paths for agents to interact with content.
+
+Search for Agents is Cloudflare's bet on the structured path. And according to [a searchable.com analysis](https://searchable.com), Cloudflare has enabled it on their own developer documentation and blog, though not on www.cloudflare.com. Even the company that built the feature is making selective choices about where to turn it on.
+
+For a personal site or a small blog, the practical question is simpler than it looks. Would you rather:
+
+1. **Be crawled in the dark** — agents scraping your pages however they want, with no structure and no control.
+2. **Be blocked entirely** — agents cannot access your content at all, which means they cannot reference, recommend, or surface it.
+3. **Be searchable on purpose** — agents query a documented endpoint, get Markdown with source references, and you keep WAF and crawl controls in place.
+
+Option three is what Search for Agents offers. It costs nothing until December 1, and even after that, the included monthly allotments cover a starting level of agent traffic. But it does mean your content is indexed for agent consumption, and you are opting in to being part of whatever context windows those agents build.
+
+## What This Means for the Rest of Us
+
+My read: Cloudflare is not neutral on the question of whether agents should access web content. They are building tools to make it easier and more structured, which suggests they expect agent traffic to grow and that there is a business in mediating the relationship between sites and the agents that query them.
+
+If that bet is right, the sites that set up search endpoints early may have an advantage when agents look for content. And the sites that do nothing will still get crawled, on terms they did not choose.
+
+<Callout type="warning">
+Search for Agents is in beta. The endpoint, pricing, and default settings could change. If you are considering enabling it, start by reading [Cloudflare's official documentation](https://developers.cloudflare.com/ai-search/how-to/search-for-agents/) and the [pricing page](https://developers.cloudflare.com/ai-search/platform/limits-pricing/) before you flip the toggle. And remember: only index content you intend to make publicly searchable.
+</Callout>
+
+## The Bottom Line
+
+Cloudflare shipped a toggle. Turn it on and your site gets a search API that AI agents can discover and query. Turn it off and nothing changes — agents keep crawling, or they do not, depending on your existing rules.
+
+The interesting part is not the toggle itself. It is the fact that the question is now explicit. Every site on Cloudflare can now choose whether to welcome agents with a structured endpoint or leave the relationship unmanaged.
+
+That decision will look different for every site. A documentation hub might want every agent to find its content. An e-commerce site might want to control which agents get product data and at what price. A personal blog might just want its posts to show up when an agent is asked about a topic.
+
+Whatever you decide, the fact that you have to decide is the real shift. The web is not just for browsers anymore. The question is whether you are building for the agents too.
+
+---
+
+*Want to follow how AI tools, infrastructure, and agent workflows are changing the web? [Subscribe to the newsletter](/subscribe) for a weekly look at what shipped, what broke, and what it means for builders.*
