@@ -1,0 +1,128 @@
+---
+title: "MolmoWeb 2: What Open Browser Agents Can Do and What We Do Not Know"
+description: "Ai2 released MolmoWeb 2 — open browser agents in three sizes, Apache 2.0, with a published training recipe. What the benchmarks say and what they leave out."
+date: "2026-12-02"
+category: "ai-agents"
+tags: ["ai-agents", "browser-automation", "open-source-ai", "molmoweb", "web-agents", "ai2", "computer-use"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+On December 2, 2026, the Allen Institute for AI shipped [MolmoWeb 2](https://allenai.org/blog/molmoweb2) — a family of open browser agents in three sizes: 4 billion, 9 billion, and 27 billion parameters. Weights, training data, evaluation code, and a Chrome extension, all under Apache 2.0.
+
+You give it a task in plain language. It looks at a screenshot of the current page, recalls the last 30 actions it took, and emits the next browser action — click, type, scroll, navigate — until the task is done or it runs out of steps. The whole loop is open: the model, the reinforcement learning recipe, and every benchmark harness.
+
+That alone makes it worth writing about. Most capable browser agents still live behind a paid cloud subscription. MolmoWeb 2 is a fully inspectable alternative. The question is what it can actually do, and what we still do not know.
+
+## What Shipped
+
+Three models, all fine-tuned from [Qwen 3.5](https://huggingface.co/collections/allenai/molmoweb2):
+
+| Model | Parameters | GPU Memory (BF16) | Weights |
+|-------|-----------|-------------------|---------|
+| MolmoWeb2-4B | 4 billion | 16–24 GB | 9.1 GB |
+| MolmoWeb2-9B | 9 billion | 32 GB | 18.8 GB |
+| MolmoWeb2-27B | 27 billion | 80 GB | 54.7 GB |
+
+Each model went through supervised fine-tuning in two stages — first on 62,000 web trajectories mixed with grounding and screenshot QA data, then a second pass on harder, longer tasks and safety refusal data — followed by reinforcement learning on live websites using an LLM judge as the reward signal.
+
+The [GitHub repository](https://github.com/allenai/molmoweb) includes the agent code, the full benchmark suite, the SFT and RL training pipelines, and a Chrome extension that runs MolmoWeb 2 in a side panel on whatever tab you are looking at. The extension restricts navigation to an allowlist of sites.
+
+<Callout type="info">
+The 27B model card and the blog post say the models are fine-tuned from Qwen 3.5. The GitHub README's model table lists the 27B base as Qwen 3.6-27B, which conflicts with those sources. Until Ai2 resolves the discrepancy, the blog and model card are the more authoritative sources.
+</Callout>
+
+## Ai2's Benchmark Scorecard
+
+The headline numbers come from Ai2's own evaluations, run in a Browser Use environment with a 100-step limit, a 1280×720 viewport, temperature 0.7, and top-p 0.8. The two benchmarks that matter most for the competitive framing:
+
+**Online-Mind2Web** measures task success on live websites, judged by WebJudge with GPT-6 Luna. MolmoWeb2-27B after RL reaches 75.3%. Ai2 reports Claude Opus 4.6 at 65.8% and GLM-5.3-Flash at 70.7% under the same judge. The 4B model hits 60.3%; the 9B hits 66.8%.
+
+**Odysseys** tests longer, multi-step workflows and scores the share of tasks completed perfectly. The 27B reaches 46.0% perfect. Ai2 says that is ahead of Claude Opus 4.6's reported 44.5% and GPT-5.4's 33.5%.
+
+Other 27B scores from Ai2: WebVoyager 94.2%, DeepShop 68.4%, and WebTailBench-Refusals 95.5%. The [GitHub README](https://github.com/allenai/molmoweb) notes that the 27B Online-Mind2Web and Odysseys results were judged by those benchmarks' authors for their official leaderboards; other numbers were produced by Ai2's own evaluation runs.
+
+The 4B result stands out. A compact open model reaching 60.3% on a live-web benchmark — in the same range as much larger models — after reinforcement learning on the published recipe is a genuinely new data point.
+
+## What These Numbers Do Not Mean
+
+It is tempting to read the scorecard as "MolmoWeb 2 beats Claude and ChatGPT at browsing." That is not what it shows.
+
+Ai2's Opus 4.6 and GPT-5.4 rows are model-level web-agent scores in Ai2's evaluation harness — or official scores that Ai2 cites from those benchmarks' leaderboards. They are not head-to-head tests of the consumer products people actually use. Claude in Chrome, ChatGPT's desktop browser, and the ChatGPT cloud browser are different systems with different pipelines, safety filters, and user interfaces layered on top of their base models.
+
+Live sites change, the choice of judge moves the score, and any evaluation setup is one controlled configuration among many. Quoting these numbers as a consumer product verdict would misrepresent the work.
+
+<Callout type="warning">
+Benchmark scores measure a model in a specific harness. They do not tell you which browser agent will book your flight faster. A fair product comparison needs controlled testing across the same tasks, in the same conditions, by someone who is not the developer of one of the entrants.
+</Callout>
+
+## The Speed Question Nobody Has Answered
+
+If you care about how fast a browser agent finishes a task on your machine, MolmoWeb 2's launch papers give you almost nothing to go on.
+
+There is no published wall-clock time, tokens-per-second measurement, or seconds-per-task comparison against Claude in Chrome or ChatGPT's browser tools. No independent latency benchmark appeared on launch day.
+
+What Ai2 did publish about speed is mostly about training, not inference:
+
+- The "3× faster" figure in the blog and [technical report](https://allenai.org/papers/molmoweb2) refers to training steps in an asynchronous reinforcement learning loop. Training step time dropped from 25.7 to 8.8 minutes in one stage and from 20.0 to 6.6 minutes in another. That is infrastructure efficiency for the team building the model, not a user-facing speed claim.
+
+- After reinforcement learning, the 27B model finishes tasks in fewer browser actions. Mean steps per episode fell from 38.2 to 25.5 on Online-Mind2Web and from 82.5 to 71.6 on Odysseys. It also generates roughly three to four times more reasoning tokens per step, which could add thinking time even as it takes fewer actions.
+
+So: the RL-trained model is more efficient in steps than its pre-RL version. Whether it feels faster than Claude or ChatGPT on a Mac is an entirely different question, and nobody has measured it.
+
+## What It Takes to Run It Yourself
+
+The official inference path is vLLM on NVIDIA GPUs. Ai2 evaluated the 27B on two H100s, the 4B and 9B on one H100 each. The documented stack is vLLM 0.19.1 — Ai2 documents no Apple silicon inference path.
+
+For a high-memory Mac (64–128 GB unified memory), the arithmetic is straightforward. The 4B weights fit in 9.1 GB. The 9B needs 18.8 GB. The 27B needs 54.7 GB of weights and 80 GB of GPU memory total according to its model card, which would leave the rest of the system tight — especially with a 65,536-token context window, the browser itself, and macOS competing for the same memory pool.
+
+Ai2 has not published Mac, MLX, or quantized inference numbers. The 4B and 9B look practical on a high-memory Mac if a compatible serving runtime appears. The 27B is a stretch. Disk is the other constraint: the 27B needs roughly 200 GB.
+
+## The Products It Is Not
+
+MolmoWeb 2 is an open model plus a harness plus a Chrome extension that you self-host. The products it gets compared to work differently.
+
+**Claude in Chrome** is a paid Anthropic extension included on Pro ($20/month, or $17 billed annually), Max, Ultra, Team, and Enterprise plans. It reads, clicks, types, and fills forms in a side panel, and can be driven from Claude Code. Computer use in Anthropic's Cowork product extends control to the full desktop through a browser-based session.
+
+**ChatGPT's browser tools** have been reorganized. OpenAI's help center says [ChatGPT Atlas has been retired](https://help.openai.com/en/articles/20001371-chatgpt-atlas-retirement). The documented browser surfaces now include a built-in browser in the ChatGPT desktop app, a Chrome extension that uses your existing profile, and a [remote cloud browser](https://help.openai.com/en/articles/20001280-using-cloud-browser-in-chatgpt) for delegated tasks.
+
+The fair comparison axes are openness, where the model runs, privacy, cost, and how much supervision the agent needs — not a single benchmark number lifted from a controlled evaluation.
+
+## Reinforcement Learning on Live Websites Is the Story
+
+The technical contribution that makes MolmoWeb 2 interesting is not "open model beats closed model on benchmark X." It is the published recipe for training a mid-size model to competence on live websites using reinforcement learning.
+
+Ai2's pipeline trains on real web pages through Browser Use, with an LLM judge scoring whether the agent completed the task. The training data includes 62,000 web trajectories spanning long-tail websites and multi-site tasks, with safety refusal data added in a second supervised fine-tuning stage. The RL stage uses GRPO (Group Relative Policy Optimization) with sharded rollout workers that cut browser time per training action from 16 seconds to 4 seconds.
+
+The result of this pipeline, applied to a 4B model, clears a majority of a hard live-web benchmark. Applied to a 27B model, it reaches 75.3%. The entire recipe — the data, the configs, the RL code — is on GitHub. Any team with the hardware can reproduce or extend it.
+
+That matters more than the leaderboard position. A published training recipe that makes open mid-size models competitive on live-web tasks gives everyone a starting point. Ai2 published its full pipeline; comparable recipes from the major closed-model vendors remain unavailable.
+
+<Callout type="info">
+Ai2 also published safety benchmarks: MolmoWeb2-27B scores 95.5% on WebTailBench-Refusals, which tests whether the agent refuses harmful tasks. The safety refusal training data is part of the open release.
+</Callout>
+
+## What to Watch Next
+
+A few things that will determine whether MolmoWeb 2 matters beyond launch week:
+
+**Independent speed tests.** Someone will eventually run the same set of tasks on MolmoWeb 2, Claude in Chrome, and ChatGPT's browser tools, timing each one. Until that happens, the speed comparison is pure speculation.
+
+**Apple silicon inference.** The 4B model's 9.1 GB of weights should be runnable on any recent Mac if a compatible runtime emerges. The community around MLX and llama.cpp has ported models at this scale before. If MolmoWeb2-4B gets a usable local path, the audience for open browser agents expands significantly.
+
+**What the 4B can do in practice.** A compact open model that clears 60% of a hard web benchmark after RL is a different thing from a compact model that sort of works. If the 4B is reliable enough for simple lookups and form-filling on a constrained site list, it becomes a building block for local automation that does not phone home.
+
+**Community fine-tunes.** Apache 2.0 means anyone can specialize a MolmoWeb 2 model for their own domain. An e-commerce team could train the 9B on their own site. A testing team could train the 4B to run regression suites. The published training pipeline makes this feasible, not theoretical.
+
+## The Honest Headline
+
+MolmoWeb 2 is a fully open browser agent family with a published training recipe that gets a mid-size model close to much larger or closed systems on public benchmarks. The 4B is surprisingly capable. The 27B posts strong numbers on Ai2's evaluations.
+
+What it is not: a proven replacement for Claude in Chrome or ChatGPT's browser tools in daily use. Nobody has measured wall-clock speed. No published test covers the messy, login-gated, CAPTCHA-interrupted tasks that real browser automation hits every day. Ai2's evaluations run in a clean Browser Use environment — no saved cookies, no two-factor prompts.
+
+The interesting claim is not that an open model has dethroned the cloud agents. It is that reinforcement learning on live websites, combined with a fully published recipe, can make a mid-size open model competitive on public tests. For anyone building browser automation who wants to see exactly how the model was trained — and train their own — that is worth paying attention to.
+
+---
+
+*Want posts like this in your inbox? [Subscribe to the newsletter](/subscribe).*
