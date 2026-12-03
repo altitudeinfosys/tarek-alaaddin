@@ -1,0 +1,106 @@
+---
+title: "Codex Cloud Can Now Click Through the App It Built"
+description: "OpenAI gave Codex Cloud Browser Use and Computer Use on Nov 30. Grok Build already ships it. Claude has cloud sessions but no cloud desktop yet."
+date: "2026-12-02"
+category: "ai-agents"
+tags: ["ai-agents", "codex", "openai", "grok-build", "claude-code", "cloud-development", "coding-agents", "computer-use"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+Close the laptop. The coding agent keeps working — and now it can open the app it just built, click through the interface, and try to reproduce the bug. That is the update OpenAI shipped for Codex Cloud on November 30, 2026.
+
+Codex Cloud itself was not new. It already ran coding tasks on OpenAI-managed virtual machines while your computer was off. What changed is that the cloud VM can now see and use a UI, not just edit files and run commands. Browser Use lets Codex open URLs and interact with pages inside the VM. Computer Use lets it interact with other apps on the same cloud desktop.
+
+A coding agent that only edits files still needs a human to open the app and check whether the button actually works. Now the agent closes that loop itself: write the change, start the app, click through it, check the result — while you are on your phone or the laptop lid is shut. That is a meaningful jump in what you can delegate.
+
+## What OpenAI Actually Announced
+
+On November 30, 2026, [OpenAI Developers announced](https://x.com/OpenAIDevs/status/2127535412822659537) that Codex can now use a browser and desktop in Codex Cloud to build and test features or reproduce bugs. The announcement included a demo video showing the workflow end to end.
+
+A [follow-up post](https://x.com/OpenAIDevs/status/2127535436713406616) laid out the path for Plus, Pro, or Business users: open a new task, choose Work in → Cloud → Default environment, and watch Codex work. You can open a live preview of the running app through a private HTTPS link, or connect over SSH from your local terminal. On the desktop app, "Save for future chats" reuses the environment setup.
+
+The same thread listed [other Codex Cloud updates](https://x.com/OpenAIDevs/status/2127535424994415031) since DevDay 2026: SSH into the VM, short-lived credentials via OIDC, TCP over Tailscale, GitHub Enterprise Cloud and GitLab repo support, creating and editing environments on iOS, and HIPAA eligibility under a qualifying BAA.
+
+## How It Works in Plain English
+
+A Codex Cloud task spins up a virtual machine. The VM has a development environment, your repository, and now a browser and desktop the agent can drive.
+
+Browser Use means Codex can open `http://localhost:3000` on the cloud machine, change a setting, reload, and check that it stuck — without you watching. Computer Use means it can interact with other applications on the same VM desktop. Neither tool requires installing Playwright. The [official docs](https://learn.chatgpt.com/docs/environments/cloud-environments) describe the workflow: start the app on a port, open it in the cloud browser, and verify the change.
+
+If Desktop appears in the task's side panel, you can watch the agent work in real time. Select "Take over" to use the mouse and keyboard yourself, then "Return control" to hand it back. For trying the app in your own browser, HTTP Previews give you a private HTTPS link that only you can access. For terminal work, SSH connects your local editor or shell to the cloud VM.
+
+<Callout type="info">
+Codex Cloud is not the same as remote control of your own computer. Cloud tasks continue while your laptop is asleep. Remote access to a task running on your own machine still needs that machine to be awake and online. The built-in browser in the ChatGPT desktop app is a third, separate feature — it runs on your device, not in a cloud VM.
+</Callout>
+
+## Who Can Use It and What the Caveats Are
+
+OpenAI's [Help Center](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) says Codex Cloud is available to eligible Plus, all Pro tiers, Business, Enterprise, Healthcare, and Education accounts, subject to rollout and workspace settings. It is not on Free or Go.
+
+The VM sizes differ by plan:
+
+| Plan | vCPUs | Memory | Disk |
+|------|-------|--------|------|
+| Plus, Edu Plus | 2 | 8 GiB | 8 GiB |
+| Pro, Business, Enterprise | 4 | 16 GiB | 32 GiB |
+| Edu, Edu Pro | 4 | 16 GiB | 32 GiB |
+
+That matters once a browser is running next to your app. It is not a reason to skip Plus, but it is a reason not to expect heavy local-app testing to feel identical on the smaller machine.
+
+There is no separate VM charge at launch. Standard Codex Cloud environments are included, and model usage counts toward normal Codex limits. Saved VM state is recoverable for up to seven days after you last start a turn or resume the task.
+
+<Callout type="warning">
+The official docs are clear about one thing: "Browser Use and Computer Use aren't available in every cloud task. Access to the Desktop viewer can also vary by app version and workspace." Do not assume every Codex Cloud task now has a full clickable desktop. Availability depends on rollout, and some sites block automated browsers or require a CAPTCHA.
+</Callout>
+
+## The 3.7x Number, Stated Carefully
+
+On the same day, [yankatch](https://x.com/yankatch/status/2127537606124609937), an OpenAI engineer working on Codex Cloud, shared an adoption metric. Since DevDay, the team had seen strong adoption: "the daily Cloud-to-Local ratio of median tokens per active thread averaged 3.7x, up from 0.8x during launch week." That post was [officially reposted](https://x.com/OpenAIDevs/status/2127538370767474906) by OpenAI Developers.
+
+This is not a speed benchmark. It is a usage-intensity ratio — median tokens per active thread in cloud versus local. The hypothesis offered: people delegate more ambitious work when they know the agent can keep working in the background. The same thread noted median initial connection time fell 40 percent, from 2.54 seconds to 1.52 seconds.
+
+## Grok Build Already Ships This Pattern
+
+If this sounds familiar, it should. [Grok Build](https://docs.grok.com/build/agents-window/cloud-agent) (formerly Cursor, renamed November 30, 2026) already documents cloud agents that run in isolated VMs, do not need your local machine to stay connected, and "can also use computers to control the desktop and browser." You can take control of the agent's remote desktop to test the software yourself, then hand control back.
+
+Grok Build agents can be started from the desktop app, web, iOS, Slack, GitHub, Bitbucket, Linear, or the API. They can attach screenshots, videos, and logs to a pull request. Cloud Agents are included on Premium and higher, Teams, and Enterprise — not on Free and Plus.
+
+The overlap with Codex Cloud is obvious. Both offer a cloud VM that keeps working after you close the laptop, with a desktop and browser the agent can drive, plus a way for you to take over that desktop. Codex emphasizes the Default environment path and private HTTPS preview links. Grok Build puts more weight on team kickoff surfaces, PR artifacts, and a wider set of git host integrations. Which one is better in practice would require a head-to-head test that nobody has published yet.
+
+## Where Claude Stands
+
+Claude Code also runs [cloud sessions](https://support.claude.com/en/articles/12618689-use-claude-code-in-the-cloud). Each session gets an isolated VM with the repository cloned in, pre-configured development tools, and the ability to read code, make changes, write tests, and run commands. Sessions keep running after you close the laptop and can be started from the browser, the Claude app, or the terminal with `claude --cloud`. They are available on Pro, Max, Ultra, and Team, with no separate VM charge.
+
+That is the same "keeps working after you leave" idea. What the official Claude docs do not describe, in the pages checked as of this writing, is a Codex-style or Grok Build-style browser and desktop inside that cloud VM. Anthropic's documented [Computer Use for Claude Code](https://code.claude.com/docs/en/computer-use) is a research preview on macOS: it controls your local computer in an interactive session, not a cloud desktop.
+
+Claude can already run cloud coding sessions. Whether those sessions will gain a cloud desktop remains unannounced. The documented capability today is file editing and shell commands — which is exactly what Codex Cloud was before this week's update.
+
+<Callout type="tip">
+All three products already run coding work in the cloud after you close the laptop. The specific addition this week is browser and desktop control in the cloud VM. Codex and Grok Build document it. Claude does not yet. If you use Claude Code cloud sessions today, you are not behind — you are one feature announcement away from parity.
+</Callout>
+
+## What This Means for You
+
+**If you have ChatGPT Plus, Pro, or Business**, the path is: new task → Work in → Cloud → Default environment. Enterprise, Healthcare, and Education accounts may also have access depending on rollout.
+
+**Use it when the task needs a running UI.** Build a feature and click through it, or reproduce a bug from a ticket, without leaving your laptop on. The agent verifies its own work visually instead of relying on you to check.
+
+**Do not assume full availability.** Browser Use and Computer Use are not in every cloud task. If the Desktop viewer does not appear, the feature has not rolled out to that task yet.
+
+**The Plus machine is smaller.** Two vCPUs and 8 GiB versus four and 16 GiB on Pro and above. Running a browser alongside a dev server on the smaller spec will feel tight.
+
+**None of this is a reason to switch tools.** If Grok Build or Claude Code is working for you, keep using it. Every major coding agent is converging on the same design: give the agent its own computer and let it keep going after you leave.
+
+## The Pattern That Matters
+
+A coding agent that edits files and runs tests is useful. A coding agent that also opens the app, clicks through the interface, and screenshots the result before marking the task done is significantly more useful — because it catches the bugs you would have caught the moment you opened the app yourself.
+
+Grok Build has this. Codex Cloud just added it. Claude runs cloud sessions today and has local Computer Use in research preview. The direction is clear even where the feature set is not yet identical.
+
+Two of the three biggest coding-agent platforms now document browser and desktop control in a cloud VM. The third has the foundation for it. The gap will not last long.
+
+---
+
+*Want more sourced coverage of what AI development tools actually ship, without the hype? [Subscribe to the newsletter](/subscribe).*
