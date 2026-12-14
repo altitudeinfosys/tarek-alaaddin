@@ -1,0 +1,100 @@
+---
+title: "AI Assistants Are Getting Their Own Email Addresses and Accounts"
+description: "Google team minis get a Workspace account and inbox. OpenAI dots get their own email address. The identity shift for AI agents is here."
+date: "2026-12-14"
+category: "ai-agents"
+tags: ["ai-agents", "google-workspace", "openai", "chatgpt", "gemini", "email", "identity", "enterprise-ai"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+In the same week, Google and OpenAI did something that shifts what an AI assistant is. They gave agents their own identities — not just capabilities, but addresses and accounts that other people interact with directly.
+
+Google's team minis in Google Workspace get their own verified corporate account, email address, Drive storage, Calendar, and cloud computer. OpenAI's ChatGPT dots can get their own email address on dotmail.com. And OpenAI is testing dots that place phone calls to businesses on a user's behalf.
+
+Once an agent has its own address, the game changes. Other people start dealing with it directly — receiving its emails, seeing it in team chats, or picking up a phone call from it. That raises questions about trust, disclosure, and accountability that every builder and business should be thinking about now.
+
+## Google Team Minis: A New Coworker With Its Own Account
+
+On December 9, 2026, Google [announced](https://workspace.google.com/blog/product-announcements/introducing-the-gemini-agent-and-minis-in-google-workspace) the agentic workspace — a Workspace where people and AI agents work side by side. The centerpiece is "minis," specialized agents built for a focused function, role, or ongoing project.
+
+There are two kinds, and the distinction matters:
+
+**Personal minis** operate under your individual Workspace identity. They act as focused specialists for one part of your role — a brand-voice checker grounded in your style guide, for example. A personal mini stays inside your personal boundary and cannot send external communications without your explicit approval.
+
+**Team minis** are coworker agents. Each one gets its own verified Workspace account with an email address at name@agents.yourcompany.com, its own Drive storage, Calendar, and cloud computer. A new team mini starts with zero access to your private data. You onboard it like a new hire: share specific Drive folders, forward relevant email threads, or invite it into a Chat space.
+
+<Callout type="info">
+Google's framing: if an agent can see all your private emails and also message anyone, how do you prevent an accidental data leak? The answer is an identity-safe dual-agent model — personal agents under your identity, coworker agents with their own.
+</Callout>
+
+Because a team mini has a real Workspace account, teammates can @mention it in a Chat space. It can draft checklists, triage issues, answer questions, or deliver finished files — with the whole team seeing progress in the thread. In Docs, you highlight a passage and @mention your mini in a comment. You see its cursor move through the document in real time as it proposes edits, working under its own attributable identity with every change tracked in version history.
+
+Google is rolling out minis in preview, starting with team minis. Personal minis and multi-user collaboration for team minis across Chat, Docs, and email will follow over the coming weeks.
+
+The initial rollout covers Business Standard and Business Plus plans. It excludes Enterprise Starter, Education, and personal Google One accounts.
+
+## OpenAI Dots: Your Assistant Gets Its Own Email
+
+On December 8, 2026, OpenAI [announced](https://help.openai.com/en/articles/6825453-chatgpt-release-notes) that you can give your ChatGPT dot its own email address. Forward it a thread or attachment, or CC it on a conversation. You do not need to connect your Gmail or Outlook inbox to ChatGPT.
+
+Personal addresses look like alex@dotmail.com. Workspace addresses follow the pattern alex@acme.dotmail.com. The handle cannot be changed after setup.
+
+Here is how it works in practice: forward a hotel confirmation and ask, "Remind me a day before the free cancellation period ends." Forward a long email thread and ask, "Catch me up and draft a reply for me to review." CC your dot on a project update and ask, "Summarize the next steps for everyone on this thread."
+
+Only you can give your dot tasks by email. Your dot verifies the sender using SPF and DMARC checks and rejects messages that do not pass both — preventing someone from giving your dot instructions by spoofing your email address.
+
+<Callout type="warning">
+Your dot can reply to everyone you include in To or Cc, even people outside your workspace. And it does not always show you a draft first — if an auto-review check passes, it can send without asking. For sensitive threads, forward to your dot alone and explicitly ask for a draft.
+</Callout>
+
+Your dot can start a new email to you, but it cannot start one to someone else from its own address. By default, emails include a line identifying it as an AI assistant in ChatGPT. In the EU, that disclosure line stays on. Outside the EU, it can be turned off if the setting is available.
+
+Dot email is rolling out to Pro and Business plans. Plus is coming soon. On Enterprise, email is off by default during the preview.
+
+## Phone Calls: The Next Step Being Tested
+
+On December 9, 2026, OpenAI's Samir [posted](https://x.com/_samirism/status/2130763442319765925) that they are testing the ability for a dot to make phone calls on a user's behalf, starting with a small group. The dot will always disclose itself as an AI assistant.
+
+OpenAI's [Help Center](https://help.openai.com/en/articles/20001737-why-did-a-dot-call-my-business-and-how-can-i-opt-out) confirms the test: "We're testing a feature that lets a small group of people ask their dot to call a business on their behalf. For example, someone might ask their dot to check your holiday hours or make a reservation." Businesses can opt out at chatgpt.com/stopcalls.
+
+This is a small-group test, not a launch. OpenAI has not specified wider rollout plans or which numbers a dot calls from.
+
+## Two Different Identity Models
+
+What makes this week interesting is not just the features — it is the two fundamentally different answers to the same question: *Is the agent you, or is it someone else?*
+
+**Google's answer:** It depends on the job. A personal mini is you — it works under your identity, sees what you share, and needs your approval to contact anyone external. A team mini is a separate coworker with its own identity, like a new hire with zero starting access. When it sends an email or edits a doc, the action is attributed to its own account, not yours.
+
+**OpenAI's answer:** A dot is your personal assistant. It has its own email address, but it acts for one owner, and only that owner can instruct it. It replies on your behalf to the people you copy. The identity is closer to "you, delegating" than to "a separate colleague."
+
+Neither model is wrong. They serve different needs. Google's team mini model is built for organizations where multiple people need to interact with the same agent and audit its actions separately from any individual user. OpenAI's dot model is built for personal delegation — one person handing off tasks and reviewing results.
+
+## The Trust Questions That Matter
+
+Once agents have their own addresses, three questions become urgent:
+
+**Can the person on the other end tell it is an AI?** Google says each mini carries a visible agent badge and a designated human owner. OpenAI dots' emails carry an AI disclosure line by default (always in the EU). OpenAI says a dot on a phone call will always identify itself as an AI assistant.
+
+**Who answers for what it does?** Google gives each team mini a designated human owner and says the ability to create team minis is off by default for enterprise organizations — admins turn it on for specific groups. For dots, the owner is the ChatGPT account holder. OpenAI says it treats emails between you and your dot like conversations in ChatGPT, subject to the same memory and data-use settings.
+
+**What can it access, and who controls that?** Google team minis start with zero access to your private data. You share only what is needed — specific Drive folders, specific email threads. OpenAI dots cannot access your inbox by default. You forward what you want them to see. Both models are built around the principle that agents should start with nothing and get only what is explicitly shared.
+
+<Callout type="info">
+The common thread between both approaches: agents start with zero access and get only what someone deliberately shares. That is a design choice worth watching. The agents that get it wrong here are the ones that will erode trust fastest.
+</Callout>
+
+## What This Means for You
+
+If you work in a team that uses Google Workspace, team minis are a preview feature rolling out now. The question is not whether your organization will use them, but when and under what governance. If your IT team has not started thinking about policies for agent accounts — who can create them, what they can access, how they are audited — the preview window is the time.
+
+If you use ChatGPT, giving your dot an email address is a small setup step that changes how you delegate. Forwarding a long thread and asking for a summary is faster than switching to chat and pasting the content. The key limit to understand: your dot can reply to everyone you CC, sometimes without asking you first. Know when to forward privately.
+
+For builders, the pattern is clear: agents are becoming participants with their own identities, not just tools running in a sidebar. The systems you build will increasingly need to handle the question of who the agent is, who it represents, and who is responsible for what it says.
+
+The identity shift happened this week. The governance questions it raises will take longer to settle.
+
+---
+
+*Want posts like this in your inbox? [Subscribe to the newsletter](/subscribe).*
