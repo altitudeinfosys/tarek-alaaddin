@@ -1,0 +1,116 @@
+---
+title: "AI Coding Got 180% Faster. Software Releases Rose 30%."
+description: "A major study tracked 100,000 developers over four years. Coding activity surged, but releases barely moved. The bottleneck shifted downstream."
+date: "2026-12-14"
+category: "engineering"
+tags: ["developer-productivity", "ai-code-review", "software-delivery", "engineering-leadership", "agentic-coding", "pull-request-review"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+Coding activity up 180%. Projects up 50%. Actual releases up 30%. That's the punchline from one of the largest studies on AI-assisted software development — and it should change how engineering leaders think about where to invest.
+
+A [May 2026 NBER study](https://www.nber.org/system/files/working_papers/w35275/w35275.pdf) tracked over 100,000 developers on GitHub from 2022 to 2026. Each new generation of AI coding tools pushed coding activity higher — autocomplete added 40%, sync agents raised it to 140%, and async agents pushed the cumulative gain to 180%.
+
+But that 180% increase in coding activity translated into only a 50% increase in projects and just a 30% increase in actual releases.
+
+Coding got dramatically faster. Shipping barely moved.
+
+## The Bottleneck Shifted From Writing Code to Reviewing It
+
+The researchers — Leon Musolff from Wharton, along with MIT's Mert Demirer and Liyuan Yang — found that the binding constraint in software is moving away from writing code and toward reviewing, integrating, and distributing it.
+
+This is the core problem. Writing code was never the entire job. It was a large chunk of it, and it felt like the hard part, so speeding it up felt like it should speed everything up. It didn't. The constraint just slid downstream.
+
+Code still has to be reviewed. Someone has to verify it does what the product actually needs. Tests have to cover real edge cases, not just confirm the code runs. Architecture decisions have to be made. Deployments have to be coordinated. Those steps didn't get faster. They got more crowded.
+
+<Callout type="info">
+In Plandek's Q4 2026 benchmarks across 2,500+ engineering teams, fully agentic teams cut cycle time by 16% — but lead time to value fell only 4%. The constraint moved; it didn't vanish.
+</Callout>
+
+## AI-Generated Pull Requests Are Flooding Code Review
+
+When developers generate more code faster, every pull request downstream gets heavier. And the people who review that code didn't suddenly gain more hours in the day.
+
+The [2026 Plandek Engineering Productivity Benchmarks](https://plandek.com/blog/what-ai-is-really-changing-in-software-delivery) tracked this across thousands of teams. Bottom-quartile AI teams now take more than 35 hours on average to merge pull requests. Top-performing teams get it done in under 21 hours. That's not a small gap — it's the difference between shipping this week and shipping next week.
+
+When development accelerates but review workflows stay the same, code queues up waiting to be merged. Activity goes up. Throughput doesn't.
+
+Anuj Dagar, founder of Luminary Software, [described the shift](https://www.spiceworks.com/software/when-ai-agents-speed-up-software-development-but-slow-down-production/): "Writing code has genuinely accelerated. The bottleneck has shifted to understanding it." As Dagar noted, an AI-generated 600-line pull request is not the same as a 600-line human-written one — the reviewer has to reconstruct the reasoning from scratch.
+
+## Developers Think AI Helps More Than It Does
+
+One of the most uncomfortable findings comes from the [METR study](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/) of experienced open-source developers. With early-2025 AI tools, developers took 19% longer to complete tasks when using AI — but they believed AI had sped them up by 20%.
+
+That's nearly a 40-point gap between what developers thought happened and what actually happened.
+
+METR has since noted that these results are from early-2025 tools and may no longer reflect current capabilities. But the perception gap itself is the finding that sticks: people are genuinely bad at judging whether AI is making them faster.
+
+<Callout type="warning">
+A McKinsey survey of director-level and above leaders in May 2026 found that 25% reported meaningful AI acceleration across their teams — while 30% said team productivity had actually fallen. The same tools, opposite outcomes.
+</Callout>
+
+## More Software Exists. Nobody Is Using It.
+
+The NBER study found something else that deserves attention. The researchers looked at four major software marketplaces and found a broad surge in new applications.
+
+On Apple's App Store alone, monthly new releases rose from around 30,000 before AI coding agents arrived to roughly 100,000 per month by April 2026.
+
+But total usage remained flat or declined across all four stores.
+
+More software exists. People aren't using more of it. As Musolff put it: "It could simply be that it's much harder to discover new applications when there's such a flood of them."
+
+The vibe-coding boom produced a lot of output. Whether any of that output was needed is a different question.
+
+## AI Teams Are Shipping More Bugs Per Feature
+
+Speed without quality is just faster rework.
+
+Plandek's Q4 2026 data shows the trade-off clearly. Among fully agentic teams, stories delivered per bug raised fell 27%. Token consumption climbed roughly 10 to 13 times since January 2025.
+
+Teams are spending more on AI, writing more code, and creating more bugs per unit of delivered work.
+
+That doesn't mean AI tools are net negative. It means teams that adopt agentic coding without adjusting their quality gates end up doing more work twice. The first pass gets faster. The rework pass gets longer.
+
+## What High-Performing Engineering Teams Do Differently
+
+The gap between teams that benefit from AI and teams that don't isn't about which tools they picked. It's about what they did around the code.
+
+Plandek's benchmarks show it clearly: teams that actively remove downstream constraints deliver more than twice the output per engineer compared to teams that just adopt AI tools without changing anything else. Top-quartile teams are twice as focused on value-creating work, deliver in half the time, ship four times the throughput with a third as many defects, and are 55% more predictable.
+
+A few patterns from teams that figured this out:
+
+**Checkout.com** built an internal coding agent called [HAL](https://www.checkout.com/blog/how-agent-hal-ships-software-checkout-com) that picks up small, well-scoped tickets from the backlog, writes the code, opens PRs, and responds to failing CI.
+
+**Dropbox** built [Nova](https://dropbox.tech/machine-learning/introducing-nova-our-internal-platform-for-coding-agents), a platform that runs coding agents inside their codebase and validation systems. It now produces roughly one in 12 pull requests at Dropbox.
+
+Both share a common thread: the agent operates inside the same review, testing, and approval system that human-written code goes through. The automation extends past the coding step.
+
+## A Real Gain That Falls Short of Expectations
+
+Musolff's framing of these results is blunt: "If the world froze at today's level of AI capabilities, these results would be a bit of a cold shower."
+
+Both things are true. AI coding tools deliver real gains — a 30% increase in software releases is not nothing. And those gains are far smaller than what people expect when they see "180% more coding activity."
+
+But Musolff isn't buying the idea that AI reviewing its own code solves the problem: "If the same AI that wrote the code also reviews it, that doesn't really solve the problem. The review just isn't of the same quality."
+
+<Callout type="tip">
+Gartner's July 2026 research warned that AI has exposed severe friction in the software delivery cycle beyond the coding phase. Engineering leaders need to evaluate whether faster code generation is translating into business value.
+</Callout>
+
+## Stop Optimizing Only the Coding Step
+
+If you're leading an engineering team, the takeaway isn't "AI tools don't work." It's "AI tools work on the wrong bottleneck if that's the only place you apply them."
+
+Faster coding is table stakes now. Ninety percent of developers use AI coding agents at least weekly, according to a [JetBrains survey](https://blog.jetbrains.com/research/2026/08/ai-coding-agent-adoption-2026/) of over 15,000 developers. The competitive advantage has moved downstream.
+
+The teams pulling ahead are the ones investing in review speed, automated quality gates, smaller and more focused pull requests, risk-based review triage, and reversible deployments. A concrete target: Plandek's data shows top teams merge PRs in under 21 hours; bottom-quartile teams take more than 35. If your team is closer to 35, the fix isn't a better coding agent.
+
+The teams falling behind are the ones that handed developers a coding agent and expected delivery dates to collapse. They got more code. They didn't get more finished work.
+
+Writing code was never the whole job. AI made the first step dramatically faster without touching the reviews, decisions, and releases that follow it. The fix isn't a better coding agent. It's a better delivery system.
+
+---
+
+*Want more on engineering and AI? [Subscribe to the newsletter](/subscribe) for weekly takes on what's actually working.*
