@@ -1,0 +1,122 @@
+---
+title: "Your AI Setup Should Follow You, Not the Vendor"
+description: "AGENTS.md, MCP, and portable config files are making it possible to switch AI coding tools without starting over. Here is what actually works in December 2026."
+date: "2026-12-15"
+category: "ai-tools"
+tags: ["ai-tools", "developer-experience", "agents-md", "mcp", "portability", "claude-code", "cursor", "codex", "open-standards"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+The AI coding tool you pick today should not lock you in tomorrow. That sounds obvious, but until recently it was not how any of this worked. Every tool had its own config file, its own way of connecting to external services, and its own mental model of your project. Switching meant starting over.
+
+That is changing fast. A set of open standards — AGENTS.md for project instructions, MCP for tool connections, and a growing consensus around portable config patterns — now makes it realistic to move between AI coding tools without losing your setup. Not painless, but realistic.
+
+Here is what actually works, what does not, and why it matters even if you are not planning to switch anytime soon.
+
+## The Lock-In Problem Was Real
+
+For the past two years, every AI coding tool invented its own configuration format. Claude Code reads `CLAUDE.md`. Cursor reads `.cursorrules`. Windsurf has its own rules file. Codex had its own setup. Each format contained roughly the same information — build commands, code style preferences, testing instructions, security considerations — but in a proprietary location that only one tool understood.
+
+The practical cost was not just inconvenience. Teams that invested heavily in tuning their AI setup for one tool found themselves unable to evaluate alternatives without duplicating that work. Configuration became a moat, and not the useful kind.
+
+Tool connections were worse. If you wired up a database, an API, or a monitoring service to work with your AI assistant, that integration was tool-specific. Moving to a different assistant meant re-doing the plumbing.
+
+## AGENTS.md: One File, Dozens of Tools
+
+The first crack in the wall came from an unlikely coalition. Teams from OpenAI Codex, Amp, Google's Jules, Cursor, and Factory converged on a single format: `AGENTS.md`.
+
+The concept is simple. Drop a Markdown file at the root of your repository with the instructions an AI coding agent needs: build commands, test runners, code style rules, PR conventions, security notes. Any agent that supports the standard reads it automatically.
+
+As of December 2026, over 60,000 open-source projects include an `AGENTS.md` file. The list of tools that read it includes GitHub Copilot's coding agent, Google's Jules, JetBrains' Junie, OpenAI's Codex, Cursor, Windsurf, Zed, Warp, VS Code, Gemini CLI, Aider, Devin, Augment Code, and more.
+
+<Callout type="info">
+AGENTS.md is now stewarded by the Agentic AI Foundation under the Linux Foundation. It is not controlled by any single vendor. The format is plain Markdown with no required fields — your existing project documentation is already most of the way there.
+</Callout>
+
+That breadth of adoption is what makes it useful. Write your project instructions once, and the growing list of tools that support the standard picks them up. When a new team member opens the project in their preferred tool, the agent already knows how to build, test, and contribute.
+
+For monorepos, you can nest `AGENTS.md` files in subdirectories. The agent reads the nearest one in the directory tree, so each package can ship tailored instructions. OpenAI's own Codex repository has 88 of them.
+
+## What AGENTS.md Gets Right — and What It Does Not
+
+The standard deliberately keeps things simple: plain Markdown, no schema, no required fields. That low bar is why adoption happened so fast. Any project can add one in minutes.
+
+But simplicity has limits. Developer Alex Dunlop published a pointed critique arguing that AGENTS.md specifies almost nothing that is actually portable. The file tells an agent what commands to run and what conventions to follow, but it does not standardize how agents execute tasks, manage context, or handle errors. Two different tools reading the same `AGENTS.md` will still behave differently.
+
+Researchers have noticed a related problem. An arXiv paper titled "Configuration Smells in AGENTS.md Files" catalogued common mistakes: vague instructions that leave too much to interpretation, conflicting rules across nested files, and missing safety constraints.
+
+The honest assessment: AGENTS.md is a solid foundation for portable project instructions, but it is not a plug-and-play interoperability layer. Think of it as a shared README for agents — useful, but not sufficient.
+
+## MCP: The USB-C of AI Integrations
+
+If AGENTS.md handles project instructions, the Model Context Protocol handles tool connections. MCP, the open standard Anthropic released in November 2024, defines how an AI application connects to external tools and data sources.
+
+The adoption numbers tell the story. The official MCP Registry held 47,267 active servers as of October 2026, up from roughly 1,200 at the end of 2025 — a nearly 40-fold increase in under a year. The TypeScript SDK alone hit 231.9 million npm downloads in September 2026, up from 31.3 million a year earlier.
+
+<Callout type="info">
+Anthropic donated MCP to the Linux Foundation's Agentic AI Foundation in December 2025. OpenAI, Google, and Microsoft all added MCP support during 2025 and 2026. The foundation now lists 286 member organizations.
+</Callout>
+
+What this means in practice: if you build an MCP server that connects your AI tool to a database, a monitoring dashboard, or an internal API, that server works with Claude Code, Cursor, Codex, Windsurf, and every other tool that speaks the protocol. You build the integration once.
+
+The 2026-07-28 specification made MCP stateless and streamlined the protocol, deprecating Roots, Sampling, and Logging. Two-thirds of active servers now list a remote endpoint, meaning they run as hosted services rather than local processes — a sign of maturing infrastructure.
+
+## The Portable Stack in Practice
+
+Here is what a genuinely portable AI coding setup looks like in December 2026:
+
+**Project instructions** go in `AGENTS.md` at the repository root. Build commands, testing instructions, code style, PR conventions, security notes. The list of tools that read it natively keeps growing.
+
+**Tool-specific overrides** stay in the tool's native file. `CLAUDE.md` for Claude Code, `.cursorrules` for Cursor, and so on. These should be thin wrappers — most of the content lives in `AGENTS.md`, and the tool-specific files import or extend it. Claude Code, for example, can reference `@AGENTS.md` from `CLAUDE.md` to inherit the shared instructions.
+
+**Tool connections** use MCP. Your database integration, your monitoring hookup, your internal API bridge — all defined as MCP servers in a shared config. The MCP configuration format (`mcp.json` or equivalent) is not yet fully standardized across tools, but the servers themselves are portable.
+
+**Environment and secrets** stay in `.env` files and your secrets manager, referenced by both your MCP servers and your tool configs.
+
+A pattern that works well: keep the portable layer as the source of truth, and generate or link the tool-specific files from it. When you switch tools, the core setup travels with you.
+
+## Why This Matters Even If You Are Not Switching
+
+Portability is not just about switching tools. It delivers value even if you plan to stay on your current setup indefinitely.
+
+**Team flexibility.** Different developers prefer different tools. With a portable setup, your front-end developer can use Cursor while your infrastructure engineer uses Claude Code, and both get the same project context, the same build instructions, and the same tool integrations.
+
+**Evaluation without commitment.** When a new AI coding tool launches — and they launch constantly — you can try it on your actual codebase with your actual setup in minutes, not days. That changes the evaluation calculus entirely.
+
+**Reduced maintenance.** One set of project instructions, one set of tool integrations, referenced everywhere. When your build process changes, you update one file.
+
+**Insurance against discontinuation.** Tools get acquired, pivoted, deprecated, or priced out of reach. A portable setup means that if your current tool disappears tomorrow, you are inconvenienced, not stranded.
+
+## The Security Question
+
+In a December 2025 Stacklok survey, 45% of large software firms said they were running MCP in production. That sounds impressive until you see the other number from the same survey: security was the top obstacle, cited by 64% of respondents.
+
+The concern is not theoretical. The National Vulnerability Database recorded 382 MCP-related CVE entries through October 2026. When you connect an AI agent to your database or internal API, you are extending the attack surface. A malicious or poorly secured MCP server could expose sensitive data or execute unintended actions.
+
+The practical mitigation: treat MCP servers like any other dependency. Review what they access, pin versions, run them in isolated environments, and audit the connections periodically. The same due diligence you apply to npm packages or Docker images applies here.
+
+## What Is Not Portable Yet
+
+Honest accounting of the gaps:
+
+**Context and memory.** Each tool maintains its own conversation history, project understanding, and learned preferences. There is no standard for transferring that accumulated context between tools. When you switch, the new tool starts with a blank slate on everything it learned about your codebase.
+
+**Workflows and automation.** Tool-specific features like Claude Code's skills system, Cursor's composer workflows, or Codex's cloud execution model have no portable equivalent. If you build sophisticated automation on one platform, that work does not transfer.
+
+**Custom agents and extensions.** Agent definitions beyond basic `AGENTS.md` instructions — multi-step workflows, specialized critic agents, pipeline orchestrations — remain tool-specific.
+
+**Fine-tuned behavior.** The nuances of how you have trained your tool to interact with you — response style, level of autonomy, error handling preferences — do not carry over. These are often the most valuable and the hardest to replicate.
+
+## The Direction of Travel
+
+The trajectory is clear even if the destination is not fully reached. Over 60,000 open-source projects now include an `AGENTS.md` file. MCP went from an Anthropic experiment to a Linux Foundation standard with support from OpenAI, Google, and Microsoft. Tool vendors are competing on capabilities, not on lock-in — which is exactly what a healthy market looks like.
+
+The remaining gaps — context portability, workflow transfer, behavior migration — are harder problems, and there is no guarantee the industry converges on standards for all of them. But the direction favors openness.
+
+The practical advice: invest in the portable layer now. Write good `AGENTS.md` files. Build your integrations on MCP. Keep your tool-specific configuration thin. The setup you build today should work with the tools that exist tomorrow, and that is a property worth having even if you never switch.
+
+<Callout type="tip">
+Building a portable AI coding setup? Subscribe to the newsletter for weekly analysis of the tools and standards that matter. [Subscribe to the newsletter](/subscribe)
+</Callout>
