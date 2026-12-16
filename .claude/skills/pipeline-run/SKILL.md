@@ -378,7 +378,7 @@ All failure actions are designed to self-resolve without user intervention:
 | PR merge succeeds | Phase 3 | Mark `failed`, log error, STOP |
 | Logged into X | Phase 5 | Skip X, record `LOGIN EXPIRED: X` in Notion Notes, continue to LinkedIn |
 | Logged into LinkedIn | Phase 6 | Skip LinkedIn, record `LOGIN EXPIRED: LinkedIn` in Notion Notes, continue |
-| Independent sourced check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or revise up to 2x; require a fresh pass before any Git publication |
+| Independent sourced check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or allow the runner one scoped repair and a fresh pass; do not retry externally |
 | Exact approved article not live | Phases 4–6 | Hold social publishing; record safe failure and stop |
 | Browser backend unavailable | Phase 0 | Skip social posting phases (5-6), mark `generated` |
 
