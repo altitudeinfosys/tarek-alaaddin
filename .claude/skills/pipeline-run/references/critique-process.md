@@ -31,7 +31,9 @@ not copy private topic text or source notes into logs, PRs, or error messages.
 Update status to `critiquing` while running this phase. The runner can attempt one narrow Neon repair only when Astra confirms the central claim and
 classifies every failure as removable or narrowable side claims. An optional example may be
 removed even if the brief requested it. Use claim-specific source dates/versions when useful,
-not blanket disclaimers. The revised article gets a fresh full Astra check; don't layer on
+not blanket disclaimers. Neon receives only the original public draft and a generic repair prompt, not checker
+findings. The revised article gets a fresh full Astra check and explicit confirmation
+against the original that the verified central claim is unchanged; don't layer on
 additional editorial retries. Missing, uncertain, private or core failures are held. Even a
 build-only fix invalidates the digest; never change the candidate after approval without a
 fresh check. If still unresolved, missing, private, or uncertain, set `failed` with a safe
