@@ -9,7 +9,7 @@ import sys
 import time
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -80,13 +80,21 @@ def matches_article(html, digest):
 
 def verify_live(url, digest, attempts=30):
     opener = build_opener(NoRedirects())
+    request = Request(url, headers={
+        "Accept": "text/html",
+        "Cache-Control": "no-cache",
+        "User-Agent": "TarekAlaaddin-PublicationVerifier/1.0",
+    })
     for attempt in range(attempts):
         try:
-            with opener.open(Request(url, headers={"Cache-Control": "no-cache"}), timeout=10) as r:
+            with opener.open(request, timeout=10) as r:
                 if (r.status == 200 and r.geturl() == url
                         and r.headers.get_content_type() == "text/html"
                         and matches_article(r.read(5_000_000).decode("utf-8"), digest)):
                     return
+        except HTTPError as err:
+            if err.code in {401, 403}:
+                raise ValueError("Production declined the verifier request; do not share") from None
         except (URLError, TimeoutError, UnicodeError):
             pass
         if attempt < attempts - 1:

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 GATE = Path(__file__).resolve().parents[1] / "scripts" / "pipeline-gate.py"
 spec = importlib.util.spec_from_file_location("gate", GATE)
@@ -109,6 +110,20 @@ class PublicationGates(unittest.TestCase):
             '<article data-editorial-sha256="old">',
         ):
             self.assertFalse(gate.matches_article(html, digest))
+
+
+    def test_verifier_identifies_itself_and_never_retries_denial(self):
+        url = "https://www.tarekalaaddin.com/blog/fixture"
+        denied = gate.HTTPError(url, 403, "Denied", None, None)
+        with patch.object(gate, "build_opener") as build:
+            opener = build.return_value
+            opener.open.side_effect = denied
+            with self.assertRaisesRegex(ValueError, "declined"):
+                gate.verify_live(url, report()["sha256"])
+            opener.open.assert_called_once()
+            req = opener.open.call_args.args[0]
+            self.assertEqual(req.get_header("User-agent"), "TarekAlaaddin-PublicationVerifier/1.0")
+            self.assertEqual(req.get_header("Accept"), "text/html")
 
 
 class EditorialRunner(unittest.TestCase):
