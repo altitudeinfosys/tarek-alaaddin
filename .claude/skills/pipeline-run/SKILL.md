@@ -2,7 +2,7 @@
 name: pipeline-run
 description: "Fully autonomous content pipeline - imports tagged ideas from ExpandNote into the Notion content queue, generates a blog post from the next queued topic, creates social media copy, posts to X and LinkedIn, and updates the queue status. Runs unattended as a scheduled task."
 user-invocable: true
-arguments: "optional: topic override to bypass queue, or dry-run to test without posting"
+arguments: "optional: topic override to bypass queue, or dry-run for local fixture tests only"
 ---
 
 # Content Pipeline Runner
@@ -15,6 +15,12 @@ media copy, and posts to X and LinkedIn.
 `tarekalaaddin`, and the next run imports it into Notion as a `queued` row and marks the note
 `done`. Notion stays the queue and the state store — every status, retry, and error still lives
 there, and topics added directly in Notion still work exactly as before.
+
+## Dry Run Mode
+
+If invoked with `dry-run`, run `python3 -B -m unittest discover -s tests -p test_pipeline_gate.py`
+from the checkout root and then STOP before Phase 0. Use synthetic fixtures only. No external
+providers, production data, network, Git push, PR, social, or queue/tag changes.
 
 ## Autonomous Execution
 
@@ -49,7 +55,7 @@ there, and topics added directly in Notion still work exactly as before.
 ## Usage
 
 - `/pipeline-run` — Process next queued topic from Notion
-- `/pipeline-run dry-run` — Run the pipeline but skip actual posting (for testing)
+- `/pipeline-run dry-run` — Run only the offline publication-gate tests (no live pipeline)
 - `/pipeline-run "How I use AI for productivity"` — Override queue with a specific topic
 
 ## Prerequisites
@@ -168,7 +174,10 @@ Read `references/notion-api.md` for query patterns.
 1. Query the Notion database for the next queued topic (status = `queued`, sorted by Date Queued ascending, page_size 1)
 2. Parse: extract `page_id` and `topic` from results. If empty → STOP.
 3. Read the note body for rich context → store as **topic_context**
-4. Update status to `researching`
+4. Screen the selected topic and context locally for private or sensitive material before
+   sending any content to search or model providers. On private/unclear input, mark the
+   item `failed` with a generic safe reason and stop; do not log the body.
+5. Update status to `researching`
 
 ### Phase 1.5: Research Topic
 
@@ -228,20 +237,27 @@ Before generating content, thoroughly research every product, tool, and technolo
 1. Update Notion status to `generating`
 2. Generate slug (kebab-case, concise). Check for duplicate slug in `content/blog/`.
 3. Check featured post count — max 2-3 featured. New pipeline posts are NOT featured.
-4. **Generate the MDX blog post**:
+4. **Prepare the public-safe brief for the Fable 5.2 Medium draft in Phase 2.5**:
    - Use topic + topic_context + research notes as input
    - Frontmatter: title, description, date, category, tags, image, published: true, featured: false
    - Voice: conversational, direct, bold opinions; **data-driven only with sourced numbers**. Do not invent first-person anecdotes or specific personal metrics — Tarek did not run "700 experiments last month." See Phase 1.5 step 7.
-   - 1500-3000 words, 8-15 sections, 2-3 Callout components, newsletter CTA at end
+   - One claim early, one reader, one honest example; each sentence earns the next. Pay off the hook. No word, heading, or callout quotas.
    - **The newsletter CTA must link to `/subscribe`** — write it as `[Subscribe to the newsletter](/subscribe)` or similar wording, but the path is always `/subscribe`. There is no `/newsletter` route; it 404s. Seven published posts shipped with that broken link before the path was pinned here.
-   - Write to `content/blog/SLUG.mdx`
+   - Keep the draft outside this checkout until the independent check passes.
 
 ### Phase 2.5: AI Content Critique
 
-Read `references/critique-process.md` and follow the complete critique workflow:
-- Dispatch parallel critics (Sonnet for voice/structure, Codex for factual accuracy)
-- Synthesize scores, auto-revise if needed (max 2 cycles)
-- Record results in Notion Notes property
+Use `references/critique-process.md`: Neon tightens Fable's draft, then Astra independently
+checks the final claims against public sources. The scheduled runner invokes
+`python3 scripts/pipeline-editorial.py "$RUN_DIR" "$RUN_DIR/public-brief.txt" --confirm-public-input`
+with a new mode-0700 directory outside the checkout. The brief contains only locally screened
+public-safe context and research evidence, slug, and front matter requirements. Never provide
+the raw private note, credentials, or other queue items. The runner writes `candidate.mdx`
+and `review.json` privately on success; use the report as `GATE_REPORT`. Copy the approved bytes
+to the new `content/blog/SLUG.mdx` for the build; if changed afterwards, regenerate and
+independently recheck. Missing lane, private input/output, failed
+check, stale digest, or unresolved findings means stop before staging. The local gate report
+must bind the approval to the exact final MDX, including any build fixes.
 
 ### Phase 2 (continued): Build, Branch & PR
 
@@ -251,14 +267,20 @@ Read `references/critique-process.md` and follow the complete critique workflow:
     ```
     If build fails 3 times, update Notion status to `failed` and STOP.
 
-11. **Create branch, commit, push, and PR**:
+11. **Create branch, stage through the gate, commit, and push**. Use this guarded sequence
+    from the repository root with the run's validated slug, title, and absolute report path.
+    The public branch is already publication; never bypass the guard or run the final
+    commands independently after a failure.
     ```bash
-    git checkout -b blog/SLUG
-    git add content/blog/SLUG.mdx
-    git commit -m "Add blog post: POST_TITLE"
-    git push -u origin blog/SLUG
+    git checkout -b "blog/$SLUG" &&
+    python3 scripts/pipeline-gate.py stage "$SLUG" "$GATE_REPORT" &&
+    git commit -m "Add blog post: $POST_TITLE" &&
+    python3 scripts/pipeline-gate.py push "$SLUG" "$GATE_REPORT" &&
+    git push -u origin "blog/$SLUG"
     ```
-    Create PR with critique score and remaining warnings in the body.
+    Only after every command succeeds, create the PR with a public-safe check summary.
+    Otherwise mark `failed` and stop. Recheck the approved PR head before merging; stop
+    if it has changed. Do not force-push or overwrite an existing slug.
 
 12. **Update Notion**: Write blog slug to Blog Slug property.
 
@@ -310,11 +332,19 @@ print(sum(1 for c in d if c['bucket']=='pending'))")
 Read `references/social-copy-formats.md` for format rules.
 
 1. Read the blog post content from `content/blog/SLUG.mdx`
-2. Generate blog URL: `https://tarekalaaddin.com/blog/SLUG`
+2. Verify the exact approved article on the canonical production URL with
+   `python3 scripts/pipeline-gate.py live "$SLUG" "$GATE_REPORT"`. This checks for success
+   at the exact URL and the deployed MDX digest on the article element, not a generic HTTP
+   200 or a preview deploy. If it times out, set `failed` with a safe reason and stop before
+   sharing. Use only the URL returned by the gate.
 3. Generate X/Twitter copy (280 chars max) and LinkedIn copy (150-300 words)
 4. Update Notion with X Text, LinkedIn Text, Blog URL, and status = `generated`
 
 ### Phase 5: Post to X
+
+Before any posting action, including recovery, repeat the exact production article check
+from Phase 4. If the local report is missing or the digest does not match, stop; never post
+to either platform until the approved article is confirmed live.
 
 1. Update Notion status to `posting-x`
 2. Follow `/post-to-x` skill logic — use browser backend detected in Phase 0
@@ -323,6 +353,10 @@ Read `references/social-copy-formats.md` for format rules.
 5. If failed (login issue, browser error, etc.): log the error, update Notes with the failure reason, and **continue to Phase 6** — do NOT stop the pipeline
 
 ### Phase 6: Post to LinkedIn
+
+Before any posting action, including recovery, repeat the exact production article check
+from Phase 4. If the local report is missing or the digest does not match, stop; never post
+to either platform until the approved article is confirmed live.
 
 1. Update Notion status to `posting-linkedin`
 2. Follow `/post-to-linkedin` skill logic — use browser backend detected in Phase 0
@@ -343,7 +377,7 @@ Read `references/social-copy-formats.md` for format rules.
    ```bash
    echo "[$(date +%H:%M:%S)] === PIPELINE COMPLETE ===" >> "$PIPELINE_LOG"
    echo "Topic: $TOPIC" >> "$PIPELINE_LOG"
-   echo "Blog URL: https://tarekalaaddin.com/blog/$SLUG" >> "$PIPELINE_LOG"
+   echo "Blog URL: https://www.tarekalaaddin.com/blog/$SLUG" >> "$PIPELINE_LOG"
    echo "X Post: [success/failed/skipped]" >> "$PIPELINE_LOG"
    echo "LinkedIn Post: [success/failed/skipped]" >> "$PIPELINE_LOG"
    ```
@@ -367,18 +401,9 @@ All failure actions are designed to self-resolve without user intervention:
 | PR merge succeeds | Phase 3 | Mark `failed`, log error, STOP |
 | Logged into X | Phase 5 | Skip X, record `LOGIN EXPIRED: X` in Notion Notes, continue to LinkedIn |
 | Logged into LinkedIn | Phase 6 | Skip LinkedIn, record `LOGIN EXPIRED: LinkedIn` in Notion Notes, continue |
-| Critique score < 8 or CRITICAL issues | Phase 2.5 | Auto-revise up to 2x, then proceed regardless |
+| Independent sourced check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or revise up to 2x; require a fresh pass before any Git publication |
+| Exact approved article not live | Phases 4–6 | Hold social publishing; record safe failure and stop |
 | Browser backend unavailable | Phase 0 | Skip social posting phases (5-6), mark `generated` |
-
-## Dry Run Mode
-
-When invoked with `dry-run`:
-- Phase 0.5 queries ExpandNote and logs what *would* be imported, but creates no Notion rows and
-  swaps no tags — a dry run must not consume ideas from the inbox
-- Phases 0-2.5 run normally (blog post generated, critiqued, branch + PR created)
-- Phase 3 skips PR wait
-- Phases 5-6 skip actual posting (screenshots still taken)
-- Phase 7 marks status as `dry-run-complete` instead of `done`
 
 ## Error Recovery
 

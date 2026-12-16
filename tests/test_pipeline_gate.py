@@ -1,0 +1,149 @@
+import copy
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+GATE = Path(__file__).resolve().parents[1] / "scripts" / "pipeline-gate.py"
+spec = importlib.util.spec_from_file_location("gate", GATE)
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+
+DRAFT = b"# Synthetic fixture\n\nA fixture only.\n\n[Subscribe](/subscribe)\n"
+
+
+def report():
+    return {
+        "sha256": hashlib.sha256(DRAFT).hexdigest(),
+        "verdict": "pass",
+        "private_input": False,
+        "private_output": False,
+        "unresolved": [],
+        "roles": {"draft": "claude-fable-5-2", "edit": "gemini-4-neon", "check": "gpt-6.3-astra"},
+        "claims": [
+            {"claim": "Fixture", "source": "https://example.test/fixture",
+             "evidence": "Synthetic evidence for the fixture", "checked": True, "status": "verified"}
+        ],
+    }
+
+
+class PublicationGates(unittest.TestCase):
+    def init_repo(self, root):
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(root), *args])
+        git("init", "-q", "-b", "main")
+        git("config", "user.email", "test@example.test")
+        git("config", "user.name", "Fixture")
+        git("commit", "-q", "--allow-empty", "-m", "base")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        git("checkout", "-q", "-b", "blog/fixture")
+        script = root / "scripts" / GATE.name
+        script.parent.mkdir()
+        shutil.copyfile(GATE, script)
+        draft = root / "content/blog/fixture.mdx"
+        draft.parent.mkdir(parents=True)
+        draft.write_bytes(DRAFT)
+        return git, script, draft
+
+    def test_missing_failed_critical_private_and_stale_reports_never_stage(self):
+        cases = [
+            None,
+            {"verdict": "fail"},
+            {"unresolved": ["CRITICAL: unsupported"]},
+            {"private_input": True},
+            {"private_output": None},
+            {"sha256": "0" * 64},
+            {"claims": []},
+            {"roles": {"draft": "unknown", "edit": "gemini-4-neon", "check": "gpt-6.3-astra"}},
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            git, script, _ = self.init_repo(root)
+            artifact = root / "review.json"
+            for patch in cases:
+                with self.subTest(patch=patch):
+                    if patch is not None:
+                        artifact.write_text(json.dumps(report() | patch))
+                    result = subprocess.run([sys.executable, str(script), "stage", "fixture", str(artifact)],
+                                            capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(git("diff", "--cached", "--name-only"), b"")
+
+    def test_only_the_approved_commit_passes_push_gate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            git, script, draft = self.init_repo(root)
+            artifact = root / "review.json"
+            artifact.write_text(json.dumps(report()))
+            def check(step):
+                return subprocess.run([sys.executable, str(script), step, "fixture", str(artifact)],
+                                      capture_output=True).returncode
+            self.assertEqual(check("stage"), 0)
+            git("commit", "-q", "-m", "draft")
+            self.assertEqual(check("push"), 0)
+            draft.write_bytes(DRAFT + b"unapproved change\n")
+            git("add", "--", "content/blog/fixture.mdx")
+            git("commit", "-q", "--amend", "--no-edit")
+            self.assertNotEqual(check("push"), 0)
+
+    def test_failed_claim_rejected(self):
+        artifact = copy.deepcopy(report())
+        artifact["claims"][0]["checked"] = False
+        with self.assertRaises(ValueError):
+            gate.validate(DRAFT, artifact)
+
+    def test_only_real_article_marker_matches(self):
+        digest = report()["sha256"]
+        self.assertTrue(gate.matches_article(f'<article data-editorial-sha256="{digest}">', digest))
+        for html in (
+            "<article>404</article>",
+            f'<p data-editorial-sha256="{digest}">Wrong element</p>',
+            f'<!-- <article data-editorial-sha256="{digest}"> -->',
+            '<article data-editorial-sha256="old">',
+        ):
+            self.assertFalse(gate.matches_article(html, digest))
+
+
+class EditorialRunner(unittest.TestCase):
+    def test_stubbed_lanes_bind_exact_mdx_and_refuse_a_missing_web_check(self):
+        runner = GATE.with_name("pipeline-editorial.py")
+        fable = {"type": "result", "is_error": False, "subtype": "success",
+                 "modelUsage": {"claude-fable-5-2": {}}, "result": "---\n---\nFixture"}
+        final = "---\ntitle: Fixture\n---\n\n[Subscribe](/subscribe)\n"
+        neon = {"status": "SUCCESS", "response": final}
+        review = {key: value for key, value in report().items()
+                  if key in ("verdict", "private_output", "unresolved", "claims")}
+        success = {"type": "turn.completed"}
+        answer = {"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(review)}}
+        web = {"type": "item.completed", "item": {"type": "web_search"}}
+        for checked in (True, False):
+            with self.subTest(checked=checked), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                binary = root / "bin"
+                binary.mkdir()
+                brief = root / "public-brief.txt"
+                brief.write_text("Synthetic public-only fixture")
+                def stub(name, output):
+                    file = binary / name
+                    file.write_text("#!/bin/sh\nprintf '%s' " + __import__("shlex").quote(output) + "\n")
+                    file.chmod(0o700)
+                stub("claude", json.dumps(fable))
+                stub("agy", json.dumps(neon))
+                events = [web, answer, success] if checked else [answer, success]
+                stub("codex", "\n".join(map(json.dumps, events)))
+                cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
+                result = subprocess.run(cli, env={**os.environ, "PATH": str(binary)}, capture_output=True)
+                if checked:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    approved = root / "candidate.mdx"
+                    self.assertEqual(approved.read_text(), final)
+                    gate.validate(approved.read_bytes(), json.loads((root / "review.json").read_text()))
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse((root / "candidate.mdx").exists())

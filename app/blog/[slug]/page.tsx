@@ -119,7 +119,7 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
           { name: post.title, path: `/blog/${params.slug}` },
         ]}
       />
-      <article className="site-width max-w-[46rem] py-12 md:py-16">
+      <article data-editorial-sha256={post.editorialSha256} className="site-width max-w-[46rem] py-12 md:py-16">
         {/* Header */}
         <header className="mb-8 pb-8 border-b border-gray-300 dark:border-gray-800">
           <Link

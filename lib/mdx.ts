@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { createHash } from 'node:crypto'
 import path from 'path'
 import matter from 'gray-matter'
 import { BlogPost, BlogPostMeta } from '@/types/blog'
@@ -31,8 +32,8 @@ export function getPostBySlug(slug: string): BlogPost | null {
       return null
     }
 
-    const fileContents = fs.readFileSync(fullPath, 'utf8')
-    const { data, content } = matter(fileContents)
+    const fileContents = fs.readFileSync(fullPath)
+    const { data, content } = matter(fileContents.toString('utf8'))
 
     return {
       slug,
@@ -46,6 +47,7 @@ export function getPostBySlug(slug: string): BlogPost | null {
       published: data.published !== false, // default to true
       featured: data.featured || false,
       content,
+      editorialSha256: createHash('sha256').update(fileContents).digest('hex'),
     }
   } catch (error) {
     console.error(`Error reading post ${slug}:`, error)

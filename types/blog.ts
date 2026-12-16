@@ -13,6 +13,7 @@ export interface BlogPost {
   published: boolean
   featured: boolean
   content: string
+  editorialSha256?: string
 }
 
 export interface BlogPostMeta {
