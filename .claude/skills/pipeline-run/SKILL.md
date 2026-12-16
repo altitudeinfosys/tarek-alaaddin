@@ -48,7 +48,7 @@ providers, production data, network, Git push, PR, social, or queue/tag changes.
 - **NEVER ask for user confirmation or approval** — make the best decision and proceed
 - **NEVER stop to ask clarifying questions** — use reasonable defaults
 - **NEVER wait for user input** — if information is missing, use what's available or skip that step
-- **On recoverable errors**: retry once, then skip and continue to the next phase
+- **On recoverable errors**: retry once, then skip and continue only when permitted below. Never skip a publication gate.
 - **On unrecoverable errors**: update Notion status to `failed` with the error in Notes, log it, and stop gracefully
 - **All tool permissions are pre-allowed** — do not expect permission prompts for Bash, MCP tools, file operations, WebSearch, or WebFetch
 
@@ -88,7 +88,7 @@ Load these as needed during the relevant phase:
    source /Users/tarekalaaddin/projects/code/tarek-alaaddin/.env.local
    export NOTION_TOKEN
    ```
-   This also exports `ANTHROPIC_API_KEY` and other keys needed by sub-agents.
+   The editorial subprocesses use their desktop CLI login; the runner does not inherit these secret variables.
 
 2. **Verify Notion API access** — read `references/notion-api.md` for curl patterns:
    ```bash

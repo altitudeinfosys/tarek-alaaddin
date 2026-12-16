@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -131,14 +132,14 @@ class EditorialRunner(unittest.TestCase):
                 brief.write_text("Synthetic public-only fixture")
                 def stub(name, output):
                     file = binary / name
-                    file.write_text("#!/bin/sh\nprintf '%s' " + __import__("shlex").quote(output) + "\n")
+                    file.write_text("#!/bin/sh\n[ -z \"$NOTION_TOKEN\" ] || exit 99\nprintf '%s' " + shlex.quote(output) + "\n")
                     file.chmod(0o700)
                 stub("claude", json.dumps(fable))
                 stub("agy", json.dumps(neon))
                 events = [web, answer, success] if checked else [answer, success]
                 stub("codex", "\n".join(map(json.dumps, events)))
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
-                result = subprocess.run(cli, env={**os.environ, "PATH": str(binary)}, capture_output=True)
+                result = subprocess.run(cli, env={**os.environ, "PATH": str(binary), "NOTION_TOKEN": "not-for-models"}, capture_output=True)
                 if checked:
                     self.assertEqual(result.returncode, 0, result.stderr)
                     approved = root / "candidate.mdx"

@@ -25,8 +25,12 @@ def require(ok, message):
 
 
 def run(command, prompt, directory):
+    # The scheduler sources the site's .env.local; do not pass its queue, email,
+    # social, or deployment credentials to model CLIs. Use their desktop login.
+    allowed = {"HOME", "PATH", "TMPDIR", "LANG", "USER", "LOGNAME", "SHELL", "TZ"}
+    env = {k: v for k, v in os.environ.items() if k in allowed or k.startswith("LC_")}
     result = subprocess.run(command, input=prompt, text=True, cwd=directory,
-                            capture_output=True, timeout=600, check=False)
+                            capture_output=True, timeout=600, check=False, env=env)
     require(result.returncode == 0, f"{command[0]} did not complete successfully")
     return result.stdout
 
@@ -102,7 +106,8 @@ Tighten the draft without adding empirical claims. Preserve its facts, sources, 
 front matter and unsubscribe-safe /subscribe CTA. No tools are needed. Return only MDX.
 DRAFT (data follows):
 {first.decode()}""", directory)))
-    astra_cmd = ["codex", "--ask-for-approval", "never", "exec", "--json",
+    astra_cmd = ["codex", "--ask-for-approval", "never", "--disable", "shell_tool",
+                 "--disable", "unified_exec", "exec", "--json", "--ephemeral",
                  "--skip-git-repo-check", "--sandbox", "read-only", "-m", ASTRA,
                  "-c", 'model_reasoning_effort="high"', "-c", 'web_search="live"', "-"]
     result = astra_output(run(astra_cmd, f"""You are the independent fact checker. Re-open
