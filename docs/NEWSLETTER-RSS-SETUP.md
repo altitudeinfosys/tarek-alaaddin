@@ -53,7 +53,7 @@ DATABASE_URL=postgres://...
 # Email (Resend)
 RESEND_API_KEY=re_...
 RESEND_SENDER=newsletter@tarekalaaddin.com      # optional override, defaults to this
-RESEND_REPLY_TO=tarek@tarekalaaddin.com          # optional override
+RESEND_REPLY_TO=          # optional verified reply mailbox
 
 # Cron auth
 CRON_SECRET=<generate with: openssl rand -base64 32>

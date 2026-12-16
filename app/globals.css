@@ -129,6 +129,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .animate-rise {
     animation: none !important;
     opacity: 1 !important;

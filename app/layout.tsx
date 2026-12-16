@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Inter, Bricolage_Grotesque, JetBrains_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import Header from '@/components/Header'
@@ -10,15 +10,16 @@ import { Analytics } from '@vercel/analytics/react'
 import { PersonSchema, WebSiteSchema } from '@/components/JsonLd'
 import { SITE_URL, absoluteUrl } from '@/lib/site'
 
-const inter = Inter({ subsets: ['latin'] })
-const bricolage = Bricolage_Grotesque({
-  subsets: ['latin'],
-  weight: ['600', '700', '800'],
+// Self-host the same Latin families so builds do not depend on Google Fonts responses.
+const inter = localFont({ src: './fonts/inter.woff2', weight: '100 900' })
+const bricolage = localFont({
+  src: './fonts/bricolage-grotesque.woff2',
+  weight: '200 800',
   variable: '--font-display',
 })
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
+const jetbrainsMono = localFont({
+  src: './fonts/jetbrains-mono.woff2',
+  weight: '100 800',
   variable: '--font-mono',
 })
 
@@ -63,13 +64,13 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Runs before first paint: the page starts dark; drop the class only if the visitor chose light */}
+        {/* Runs before first paint: warm paper is the default unless the visitor chose dark */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(localStorage.getItem('theme-choice')==='light')document.documentElement.classList.remove('dark')}catch(e){}",
+              "try{if(localStorage.getItem('theme-choice')==='dark')document.documentElement.classList.add('dark')}catch(e){}",
           }}
         />
         <PersonSchema />
@@ -79,7 +80,7 @@ export default function RootLayout({
         <ThemeProvider>
           <div className="flex flex-col min-h-screen">
             <Header />
-            <main className="flex-grow">{children}</main>
+            <main id="main" className="flex-grow">{children}</main>
             <Footer />
             <NewsletterPopup />
             <StickyNewsletterBar />

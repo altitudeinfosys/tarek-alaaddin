@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { track } from '@vercel/analytics'
 import { useTheme } from './ThemeProvider'
 import Logo from './Logo'
+import HomeHeader from './home/HomeHeader'
 import { useState } from 'react'
 
 const NAVIGATION_LINKS = [
@@ -21,6 +22,8 @@ export default function Header() {
   const pathname = usePathname()
   const { toggleTheme } = useTheme()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  if (pathname === '/') return <HomeHeader />
 
   const isActive = (href: string) => {
     if (href === '/') {

@@ -137,7 +137,7 @@ export default function StickyNewsletterBar() {
               <input
                 type="email"
                 required
-                placeholder="you@example.com"
+                placeholder="Your email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-label="Email address"

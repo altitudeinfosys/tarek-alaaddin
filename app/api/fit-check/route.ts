@@ -1,3 +1,4 @@
+import { includesEmail } from '@/lib/email/mailbox'
 import { NextRequest, NextResponse } from 'next/server'
 import { ipAddress } from '@vercel/functions'
 import { analyzeFitCheck } from '@/lib/claude'
@@ -72,6 +73,10 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       await refundAiCall('fit_check', error)
       throw error
+    }
+
+    if (includesEmail(JSON.stringify(result))) {
+      return NextResponse.json({ error: 'Could not display this assessment. Please retry without contact details.' }, { status: 422 })
     }
 
     const who = [contact.contact.name, contact.contact.email].filter(Boolean).join(' · ') || 'Anonymous visitor'

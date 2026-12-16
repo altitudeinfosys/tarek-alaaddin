@@ -97,7 +97,7 @@ vercel env add CRON_SECRET development
 
 # Sender addresses (both optional — defaults match what we want)
 vercel env add RESEND_SENDER production    # newsletter@tarekalaaddin.com
-vercel env add RESEND_REPLY_TO production  # tarek@tarekalaaddin.com
+vercel env add RESEND_REPLY_TO production  # optional verified reply mailbox
 
 # CRITICAL — prevents archive blast on first cron run
 # Set to today's date or later

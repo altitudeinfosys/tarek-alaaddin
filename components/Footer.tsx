@@ -1,3 +1,4 @@
+import FooterFrame from './home/FooterFrame'
 import Link from 'next/link'
 import FooterNewsletterForm from './FooterNewsletterForm'
 import { apps } from '@/data/apps'
@@ -59,7 +60,7 @@ export default function Footer() {
   const linkClass = 'text-gray-700 hover:text-primary-600 dark:text-gray-300 dark:hover:text-primary-400 transition-colors'
 
   return (
-    <footer className="bg-white dark:bg-gray-900 border-t border-gray-300 dark:border-gray-800">
+    <FooterFrame year={currentYear}>
       <div className="max-w-[76rem] mx-auto pt-14 pb-8 px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-[1fr_1fr_1fr_1.6fr] gap-8">
           {/* Navigation */}
@@ -123,6 +124,6 @@ export default function Footer() {
           <span>&copy; {currentYear} Tarek Alaaddin</span>
         </div>
       </div>
-    </footer>
+    </FooterFrame>
   )
 }

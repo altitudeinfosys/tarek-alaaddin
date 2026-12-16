@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAllPosts, getPostBySlug } from '@/lib/mdx'
 import { listActiveSubscribers, listPendingSubscribersForSend } from '@/lib/db/subscribers'
 import { findSendByPostSlug, recordSend, recordSentTo, updateSendRecipientCount } from '@/lib/db/sends'
-import { resend, FROM, REPLY_TO, unsubscribeUrl } from '@/lib/email/resend'
+import { resend, newsletterSender, unsubscribeUrl } from '@/lib/email/resend'
 import { renderBlogPostEmail } from '@/lib/email/templates'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.tarekalaaddin.com'
@@ -123,9 +123,8 @@ async function runNewsletterSend({ cutoff, dryRun, forceSlug }: RunArgs) {
           firstName: sub.firstName,
         })
         return {
-          from: FROM,
+          ...newsletterSender,
           to: sub.email,
-          replyTo: REPLY_TO,
           subject,
           html,
           text,

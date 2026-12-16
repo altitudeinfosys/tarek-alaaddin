@@ -50,7 +50,7 @@ TURNSTILE_SECRET_KEY    — Cloudflare Turnstile (spam guard on main form)
 NEXT_PUBLIC_TURNSTILE_SITE_KEY
 NEXT_PUBLIC_SITE_URL    — https://www.tarekalaaddin.com
 RESEND_SENDER           — optional override (default: newsletter@tarekalaaddin.com)
-RESEND_REPLY_TO         — optional override (default: tarek@tarekalaaddin.com)
+RESEND_REPLY_TO         — optional verified reply mailbox, no default
 ```
 
 ---
@@ -62,7 +62,7 @@ Use this for announcements like "my YouTube videos are on the site now".
 1. Open `/admin/newsletter/compose?key=$ADMIN_VIEW_KEY` (or the **Compose email** link on the dashboard).
 2. Write a subject and a Markdown body. The preview on the right is the exact email subscribers get, with the unsubscribe footer added automatically. The draft is saved in your browser.
 3. Paste `CRON_SECRET` into **Send secret**. It stays in the tab only.
-4. **Send test** emails one copy to the test address (default `RESEND_REPLY_TO`), subject prefixed `[Test]`. Its unsubscribe link is a placeholder and does nothing.
+4. **Send test** emails one copy to the address entered in the test field, subject prefixed `[Test]`. Its unsubscribe link is a placeholder and does nothing.
 5. **Send to** picks the audience:
    - **All subscribers**: every active subscriber.
    - **Specific subscribers**: search by email or first name, click a result (or press Enter for the top one) to add them, × to remove. Only active subscribers are listed, and the server drops anyone who stopped being active before the send.
@@ -339,7 +339,7 @@ Check that `$CRON_SECRET` matches what's in Vercel. `vercel env pull .env.local`
 The cron is idempotent — just re-run the force-send for the same slug. It skips subscribers who already got the email and retries the rest.
 
 **"I want to test email delivery without affecting real subscribers."**
-Subscribe a test email (e.g., `tarek+test@tarekalaaddin.com`), then force-send to a slug. Verify the email arrives. Unsubscribe or delete the test row after.
+Subscribe a verified test mailbox you control, then force-send to a slug. Verify the email arrives. Unsubscribe or delete the test row after.
 
 ---
 

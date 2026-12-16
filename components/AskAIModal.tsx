@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useRef, useEffect } from 'react'
 
 interface AskAIModalProps {
@@ -203,6 +204,9 @@ export default function AskAIModal({ isOpen, onClose }: AskAIModalProps) {
                       }`}
                     >
                       <p className="whitespace-pre-wrap">{message.content}</p>
+                      {message.role === 'assistant' && /contact|reach tarek/i.test(message.content) && (
+                        <Link className="underline" href="/contact">Contact Tarek</Link>
+                      )}
                     </div>
                   </div>
                 ))}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { hasSendAuth } from '@/lib/admin-auth'
 import { parseDraft, renderDraft } from '@/lib/email/custom-send'
-import { resend, FROM, REPLY_TO } from '@/lib/email/resend'
+import { resend, newsletterSender } from '@/lib/email/resend'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,9 +28,8 @@ export async function POST(request: NextRequest) {
   const { subject, html, text } = renderDraft(parsed.draft, 'test-copy')
   try {
     const { data, error } = await resend.emails.send({
-      from: FROM,
+      ...newsletterSender,
       to,
-      replyTo: REPLY_TO,
       subject: `[Test] ${subject}`,
       html,
       text,

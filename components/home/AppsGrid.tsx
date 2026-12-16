@@ -1,32 +1,35 @@
-import { apps, appCountWord } from '@/data/apps'
+import Image from 'next/image'
+import Link from 'next/link'
+import { apps } from '@/data/apps'
+import Arrow from './Arrow'
+import s from './Home.module.css'
+
+const descriptions: Record<string, string> = {
+  taskitos: 'Turn spoken tasks into reminders.',
+  expandnote: 'Capture notes by voice or email.',
+  saycopy: 'Transcribe and translate speech.',
+}
 
 export default function AppsGrid() {
   return (
-    <section id="apps" className="band">
-      <div className="max-w-6xl mx-auto">
-        <div className="mb-8">
-          <div className="eyebrow eyebrow-accent mb-2.5">Apps I&apos;ve shipped</div>
-          <h2 className="h-section">{appCountWord[0].toUpperCase() + appCountWord.slice(1)} products, built end to end.</h2>
-          <p className="mt-3 text-gray-700 dark:text-gray-300 max-w-2xl">
-            Three in the App Store and Google Play, the rest on the web, by text, or in early access — each with its own site.
-          </p>
-        </div>
-
-        <div className="thin-grid sm:grid-cols-2 lg:grid-cols-3">
-          {apps.map((app) => (
-            <a key={app.id} href={app.url} target="_blank" rel="noopener noreferrer" className="group thin-cell">
-              <span className="font-display text-lg font-bold tracking-[-0.015em] text-gray-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
-                {app.name}
-                <span className="sr-only"> (opens in new tab)</span>
-              </span>
-              <span className="text-[0.9rem] leading-relaxed text-gray-700 dark:text-gray-300">{app.tagline}</span>
-              <span className="mt-auto pt-1 font-mono text-[0.69rem] uppercase tracking-[0.08em] text-gray-600 dark:text-gray-400">
-                {app.platforms}
-              </span>
-            </a>
-          ))}
-        </div>
+    <section id="apps" className={s.collection} aria-labelledby="apps-title">
+      <div className={s.heading}>
+        <h2 id="apps-title">Selected apps</h2>
+        <Link href="/products">All apps <Arrow /></Link>
       </div>
+      <ul className={s.apps}>
+        {apps.filter(app => descriptions[app.id]).map(({ id, name, url }) => (
+          <li key={id}>
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              <Image src={`/images/products/${id}-icon.png`} alt="" width={34} height={34} unoptimized />
+              <b>{name}</b>
+              <span>{descriptions[id]}</span>
+              <Arrow />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

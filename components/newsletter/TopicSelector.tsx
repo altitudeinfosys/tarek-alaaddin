@@ -1,4 +1,5 @@
 interface TopicSelectorProps {
+  compact?: boolean
   selectedTopics: {
     productivity: boolean
     ai: boolean
@@ -7,7 +8,7 @@ interface TopicSelectorProps {
   onChange: (topics: { productivity: boolean; ai: boolean; marketing: boolean }) => void
 }
 
-export default function TopicSelector({ selectedTopics, onChange }: TopicSelectorProps) {
+export default function TopicSelector({ selectedTopics, onChange, compact }: TopicSelectorProps) {
   const hasSelectedTopic = selectedTopics.productivity || selectedTopics.ai || selectedTopics.marketing
 
   const handleTopicChange = (topic: 'productivity' | 'ai' | 'marketing') => {
@@ -48,7 +49,21 @@ export default function TopicSelector({ selectedTopics, onChange }: TopicSelecto
         </svg>
       ),
     },
-  ]
+  ] as const
+
+  if (compact) {
+    return (
+      <fieldset>
+        <legend className="sr-only">Email topics</legend>
+        {topics.map(({ id, name }) => (
+          <label key={id}>
+            <input type="checkbox" checked={selectedTopics[id]} onChange={() => handleTopicChange(id)} />
+            {name}
+          </label>
+        ))}
+      </fieldset>
+    )
+  }
 
   return (
     <div className="space-y-4">
@@ -60,15 +75,15 @@ export default function TopicSelector({ selectedTopics, onChange }: TopicSelecto
         <label
           key={topic.id}
           className={`flex items-start p-4 border rounded-md cursor-pointer transition-colors ${
-            selectedTopics[topic.id as keyof typeof selectedTopics]
+            selectedTopics[topic.id]
               ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 dark:border-primary-400'
               : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
           }`}
         >
           <input
             type="checkbox"
-            checked={selectedTopics[topic.id as keyof typeof selectedTopics]}
-            onChange={() => handleTopicChange(topic.id as 'productivity' | 'ai' | 'marketing')}
+            checked={selectedTopics[topic.id]}
+            onChange={() => handleTopicChange(topic.id)}
             className="mt-1 mr-4 w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
           />
           <div className="flex-1">

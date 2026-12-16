@@ -14,8 +14,8 @@ const DISMISS_DURATION_MS = 3 * 24 * 60 * 60 * 1000 // 3 days (was 7)
 const SCROLL_THRESHOLD = 0.25 // fire earlier (was 0.5)
 const TIME_FALLBACK_MS = 45_000 // show after 45s regardless of scroll
 const EXIT_INTENT_MIN_MS = 10_000 // don't exit-intent-trigger instantly on load
-// Homepage has its own footer signup; don't stack the popup on top of it.
-const EXCLUDED_PATHS = ['/', '/subscribe', '/thank-you']
+// Homepage has its own inline signup; don't stack the popup on top of it.
+const EXCLUDED_PATHS = ['/', '/contact', '/subscribe', '/thank-you']
 
 type PopupState = 'hidden' | 'visible' | 'submitting' | 'success'
 
@@ -140,7 +140,7 @@ export default function NewsletterPopup() {
     }
   }
 
-  if (state === 'hidden') return null
+  if (state === 'hidden' || EXCLUDED_PATHS.includes(pathname)) return null
 
   return (
     <div className="fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] sm:w-96 animate-slide-up">

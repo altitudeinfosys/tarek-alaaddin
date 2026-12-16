@@ -15,6 +15,7 @@ export default function ContactPageClient() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [errorMessage, setErrorMessage] = useState('')
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const [verificationAttempt, setVerificationAttempt] = useState(0)
   const [touched, setTouched] = useState({
     name: false,
     email: false,
@@ -87,10 +88,13 @@ export default function ContactPageClient() {
       setStatus('success')
       setFormData({ name: '', email: '', subject: '', message: '' })
       setTouched({ name: false, email: false, subject: false, message: false })
-      setTurnstileToken(null)
-    } catch (error) {
+    } catch {
       setStatus('error')
       setErrorMessage('Failed to send message. Please try again later.')
+    } finally {
+      // A verification token is single-use, including after a delivery failure.
+      setTurnstileToken(null)
+      setVerificationAttempt((attempt) => attempt + 1)
     }
   }
 
@@ -111,8 +115,219 @@ export default function ContactPageClient() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Contact Form */}
+            <div className="lg:col-span-2 min-w-0">
+              <div className="panel p-4 sm:p-6 md:p-8">
+                <h3 className="font-display text-2xl font-bold tracking-[-0.02em] text-gray-900 dark:text-white mb-6">
+                  Send a message
+                </h3>
+                <form onSubmit={handleSubmit} noValidate className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label
+                        htmlFor="name"
+                        className="eyebrow block mb-2"
+                      >
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        required
+                        aria-invalid={touched.name && !trimmedFormData.name}
+                        aria-describedby="name-error"
+                        value={formData.name}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        className="field"
+                        placeholder="John Doe"
+                      />
+                      {touched.name && !trimmedFormData.name && (
+                        <p id="name-error" className="mt-2 text-sm text-red-600 dark:text-red-400">
+                          Enter your name.
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="email"
+                        className="eyebrow block mb-2"
+                      >
+                        Email Address
+                      </label>
+                      <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        required
+                        aria-invalid={touched.email && !isEmailValid}
+                        aria-describedby="email-error"
+                        value={formData.email}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        className="field"
+                        placeholder="Your email address"
+                      />
+                      {touched.email && !isEmailValid && (
+                        <p id="email-error" className="mt-2 text-sm text-red-600 dark:text-red-400">
+                          Enter a valid email address.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="subject"
+                      className="eyebrow block mb-2"
+                    >
+                      Subject
+                    </label>
+                    <select
+                      id="subject"
+                      name="subject"
+                      required
+                      aria-invalid={touched.subject && !trimmedFormData.subject}
+                      aria-describedby="subject-error"
+                      value={formData.subject}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      className="field"
+                    >
+                      <option value="" disabled>
+                        Select a topic...
+                      </option>
+                      <option value="job-opportunity">Job Opportunity</option>
+                      <option value="consulting">Consulting Inquiry</option>
+                      <option value="collaboration">Collaboration</option>
+                      <option value="other">Other</option>
+                    </select>
+                    {touched.subject && !trimmedFormData.subject && (
+                      <p id="subject-error" className="mt-2 text-sm text-red-600 dark:text-red-400">
+                        Choose a subject.
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="message"
+                      className="eyebrow block mb-2"
+                    >
+                      Message
+                    </label>
+                    <textarea
+                      id="message"
+                      name="message"
+                      rows={6}
+                      required
+                      aria-invalid={touched.message && !trimmedFormData.message}
+                      aria-describedby="message-error"
+                      value={formData.message}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      className="field"
+                      placeholder="Tell me about the opportunity or what you'd like to discuss..."
+                    ></textarea>
+                    {touched.message && !trimmedFormData.message && (
+                      <p id="message-error" className="mt-2 text-sm text-red-600 dark:text-red-400">
+                        Enter a message.
+                      </p>
+                    )}
+                  </div>
+
+                  {status === 'success' && (
+                    <div role="status" className="p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-md flex items-center text-green-700 dark:text-green-300">
+                      <svg
+                        className="h-5 w-5 mr-2"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                        />
+                      </svg>
+                      Thank you for your message! I&apos;ll get back to you shortly.
+                    </div>
+                  )}
+
+                  {status === 'error' && (
+                    <div role="alert" className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-md text-red-700 dark:text-red-300">
+                      {errorMessage}
+                    </div>
+                  )}
+
+                  {/* Cloudflare Turnstile */}
+                  {TURNSTILE_SITE_KEY && (
+                    <Turnstile
+                      key={verificationAttempt}
+                      siteKey={TURNSTILE_SITE_KEY}
+                      onExpire={() => setTurnstileToken(null)}
+                      onVerify={(token) => setTurnstileToken(token)}
+                      onError={() => setTurnstileToken(null)}
+                    />
+                  )}
+
+                  <div className="pt-4">
+                    <button
+                      type="submit"
+                      disabled={isSubmitDisabled}
+                      className="btn-flat btn-flat-primary w-full md:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {status === 'loading' ? (
+                        <>
+                          Sending...
+                          <svg
+                            className="ml-2 h-5 w-5 animate-spin"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                            ></circle>
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            ></path>
+                          </svg>
+                        </>
+                      ) : (
+                        <>
+                          Send Message
+                          <svg
+                            className="ml-2 h-5 w-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
+                            />
+                          </svg>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
             {/* Contact Info */}
-            <div className="lg:col-span-1 space-y-6">
+            <div className="lg:col-span-1 space-y-6 lg:order-first">
               <div className="panel p-6">
                 <h3 className="font-display text-lg font-bold tracking-[-0.01em] text-gray-900 dark:text-white mb-5">
                   Contact info
@@ -199,215 +414,6 @@ export default function ContactPageClient() {
                     </svg>
                   </a>
                 </div>
-              </div>
-            </div>
-
-            {/* Contact Form */}
-            <div className="lg:col-span-2">
-              <div className="panel p-6 md:p-8">
-                <h3 className="font-display text-2xl font-bold tracking-[-0.02em] text-gray-900 dark:text-white mb-6">
-                  Send a message
-                </h3>
-                <form onSubmit={handleSubmit} noValidate className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label
-                        htmlFor="name"
-                        className="eyebrow block mb-2"
-                      >
-                        Full Name
-                      </label>
-                      <input
-                        type="text"
-                        id="name"
-                        name="name"
-                        required
-                        aria-invalid={touched.name && !trimmedFormData.name}
-                        aria-describedby="name-error"
-                        value={formData.name}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        className="field"
-                        placeholder="John Doe"
-                      />
-                      {touched.name && !trimmedFormData.name && (
-                        <p id="name-error" className="mt-2 text-sm text-red-600 dark:text-red-400">
-                          Enter your name.
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="email"
-                        className="eyebrow block mb-2"
-                      >
-                        Email Address
-                      </label>
-                      <input
-                        type="email"
-                        id="email"
-                        name="email"
-                        required
-                        aria-invalid={touched.email && !isEmailValid}
-                        aria-describedby="email-error"
-                        value={formData.email}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        className="field"
-                        placeholder="john@company.com"
-                      />
-                      {touched.email && !isEmailValid && (
-                        <p id="email-error" className="mt-2 text-sm text-red-600 dark:text-red-400">
-                          Enter a valid email address.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="subject"
-                      className="eyebrow block mb-2"
-                    >
-                      Subject
-                    </label>
-                    <select
-                      id="subject"
-                      name="subject"
-                      required
-                      aria-invalid={touched.subject && !trimmedFormData.subject}
-                      aria-describedby="subject-error"
-                      value={formData.subject}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      className="field"
-                    >
-                      <option value="" disabled>
-                        Select a topic...
-                      </option>
-                      <option value="job-opportunity">Job Opportunity</option>
-                      <option value="consulting">Consulting Inquiry</option>
-                      <option value="collaboration">Collaboration</option>
-                      <option value="other">Other</option>
-                    </select>
-                    {touched.subject && !trimmedFormData.subject && (
-                      <p id="subject-error" className="mt-2 text-sm text-red-600 dark:text-red-400">
-                        Choose a subject.
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="message"
-                      className="eyebrow block mb-2"
-                    >
-                      Message
-                    </label>
-                    <textarea
-                      id="message"
-                      name="message"
-                      rows={6}
-                      required
-                      aria-invalid={touched.message && !trimmedFormData.message}
-                      aria-describedby="message-error"
-                      value={formData.message}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      className="field"
-                      placeholder="Tell me about the opportunity or what you'd like to discuss..."
-                    ></textarea>
-                    {touched.message && !trimmedFormData.message && (
-                      <p id="message-error" className="mt-2 text-sm text-red-600 dark:text-red-400">
-                        Enter a message.
-                      </p>
-                    )}
-                  </div>
-
-                  {status === 'success' && (
-                    <div className="p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-md flex items-center text-green-700 dark:text-green-300">
-                      <svg
-                        className="h-5 w-5 mr-2"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                        />
-                      </svg>
-                      Thank you for your message! I&apos;ll get back to you shortly.
-                    </div>
-                  )}
-
-                  {status === 'error' && (
-                    <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-md text-red-700 dark:text-red-300">
-                      {errorMessage}
-                    </div>
-                  )}
-
-                  {/* Cloudflare Turnstile */}
-                  {TURNSTILE_SITE_KEY && (
-                    <Turnstile
-                      siteKey={TURNSTILE_SITE_KEY}
-                      onVerify={(token) => setTurnstileToken(token)}
-                      onError={() => setTurnstileToken(null)}
-                    />
-                  )}
-
-                  <div className="pt-4">
-                    <button
-                      type="submit"
-                      disabled={isSubmitDisabled}
-                      className="btn-flat btn-flat-primary w-full md:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {status === 'loading' ? (
-                        <>
-                          Sending...
-                          <svg
-                            className="ml-2 h-5 w-5 animate-spin"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle
-                              className="opacity-25"
-                              cx="12"
-                              cy="12"
-                              r="10"
-                              stroke="currentColor"
-                              strokeWidth="4"
-                            ></circle>
-                            <path
-                              className="opacity-75"
-                              fill="currentColor"
-                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                            ></path>
-                          </svg>
-                        </>
-                      ) : (
-                        <>
-                          Send Message
-                          <svg
-                            className="ml-2 h-5 w-5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-                            />
-                          </svg>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
               </div>
             </div>
           </div>

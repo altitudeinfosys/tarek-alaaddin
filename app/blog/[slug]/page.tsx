@@ -69,7 +69,15 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
   }
 }
 
+// GFM turns illustrative addresses into clickable links. Keep those examples
+// as article text without creating public email actions.
+function ArticleLink({ href, children, ...props }: React.ComponentPropsWithoutRef<'a'>) {
+  if (href && /^mailto:/i.test(href)) return <>{children}</>
+  return <a href={href} {...props}>{children}</a>
+}
+
 const components = {
+  a: ArticleLink,
   Callout,
   CodeBlock,
   ProductCTA,
