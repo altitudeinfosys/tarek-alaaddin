@@ -12,7 +12,7 @@ export default function SearchInput({ value, onChange, onFocus, isLoading }: Sea
     <div className="relative w-full max-w-md">
       {/* Search icon */}
       <svg
-        className={`absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 dark:text-gray-500 ${
+        className={`absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted ${
           isLoading && value ? 'animate-pulse' : ''
         }`}
         xmlns="http://www.w3.org/2000/svg"
@@ -44,7 +44,7 @@ export default function SearchInput({ value, onChange, onFocus, isLoading }: Sea
           type="button"
           onClick={() => onChange('')}
           aria-label="Clear search"
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-accent transition-colors"
         >
           <svg
             className="h-5 w-5"

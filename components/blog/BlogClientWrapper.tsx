@@ -31,20 +31,19 @@ export default function BlogClientWrapper({ posts }: BlogClientWrapperProps) {
   }, [posts, selectedCategory, matchingSlugs])
 
   return (
-    <div className="bg-white dark:bg-gray-900 min-h-screen">
-      <div className="max-w-[76rem] mx-auto py-14 md:py-[4.5rem] px-4 sm:px-6 lg:px-8">
+    <div className="bg-paper min-h-screen">
+      <div className="site-width page-intro">
         {/* Header */}
-        <div className="mb-10">
-          <div className="eyebrow eyebrow-accent mb-3">Writing</div>
-          <h1 className="font-display font-bold tracking-[-0.035em] leading-[1.02] text-[2.5rem] sm:text-6xl text-gray-900 dark:text-white mb-4">
-            Blog
+        <div className="mb-6">
+          <h1 className="page-title mb-4">
+            Writing
           </h1>
           <p className="text-[1.15rem] text-gray-700 dark:text-gray-300 max-w-2xl">
-            Insights on productivity, AI tools, software engineering, and building SaaS products
+            Notes on productivity, AI tools, software engineering and building SaaS products.
           </p>
           <a
             href="/feed.xml"
-            className="inline-flex items-center gap-1.5 mt-4 font-mono text-xs uppercase tracking-[0.08em] text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors"
+            className="inline-flex items-center gap-1.5 mt-4 text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors"
             aria-label="RSS feed"
           >
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -55,7 +54,7 @@ export default function BlogClientWrapper({ posts }: BlogClientWrapperProps) {
         </div>
 
         {/* Search */}
-        <div className="mb-5">
+        <div className="mb-3">
           <SearchInput
             value={query}
             onChange={setQuery}
@@ -74,12 +73,12 @@ export default function BlogClientWrapper({ posts }: BlogClientWrapperProps) {
 
         {/* Result count */}
         {query && matchingSlugs !== null && (
-          <p className="font-mono text-xs uppercase tracking-[0.08em] text-gray-600 dark:text-gray-400 mb-6">
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
             {filteredPosts.length} {filteredPosts.length === 1 ? 'result' : 'results'} found
           </p>
         )}
 
-        {/* Posts Grid */}
+        {/* Posts */}
         {filteredPosts.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-gray-500 dark:text-gray-400 text-lg">
@@ -89,7 +88,7 @@ export default function BlogClientWrapper({ posts }: BlogClientWrapperProps) {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="divide-y divide-rule border-y border-rule">
             {filteredPosts.map((post) => (
               <BlogCard key={post.slug} post={post} />
             ))}

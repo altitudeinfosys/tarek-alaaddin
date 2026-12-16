@@ -2,89 +2,158 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: Archivo;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url(/fonts/archivo-var.woff2) format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Newsreader;
+  font-weight: 200 800;
+  src: url(/fonts/newsreader-var.woff2) format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --paper: #faf9f5;
+  --text: #272723;
+  --body: #4e4e47;
+  --soft: #696963;
+  --line: #dcdcd3;
+  --accent: #984429;
+  --hover: #78341f;
+  --field: #fffefa;
+  --edge: #908f86;
+  --serif: Newsreader, Georgia, serif;
+  color-scheme: light;
+}
+
+.dark {
+  --paper: #1d1e1c;
+  --text: #f5f0e5;
+  --body: #ded9d0;
+  --soft: #c2bfb6;
+  --line: #52524b;
+  --accent: #efab7c;
+  --hover: #ffbf96;
+  --field: #292a27;
+  --edge: #93938a;
+  color-scheme: dark;
+}
+
 @layer base {
-  html {
-    scroll-behavior: smooth;
+  body {
+    @apply bg-paper font-sans text-ink;
+    accent-color: var(--accent);
   }
 
-  body {
-    @apply bg-white text-gray-900 antialiased;
-    @apply dark:bg-gray-900 dark:text-gray-100;
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  main {
+    overflow-wrap: anywhere;
   }
 }
 
 @layer components {
-  /* Shared primitives for the flat look */
-  .band {
-    @apply py-16 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-gray-300 bg-white;
-    @apply dark:border-gray-800 dark:bg-gray-900;
+  .site-width {
+    max-width: 820px;
+    width: calc(100% - 96px);
+    margin-inline: auto;
   }
 
-  .band-grey {
-    @apply bg-[#e9edf2] dark:bg-gray-950;
+  @media (max-width: 850px) {
+    .site-width { width: calc(100% - 72px); }
   }
 
-  .eyebrow {
-    @apply font-mono text-[0.72rem] uppercase tracking-[0.16em] text-gray-600;
-    @apply dark:text-gray-400;
+  @media (max-width: 680px) {
+    .site-width { width: calc(100% - 48px); max-width: 520px; }
   }
 
-  .eyebrow-accent {
-    @apply text-primary-700 dark:text-primary-400;
+  @media (max-width: 366px) {
+    .site-width { width: calc(100% - 36px); }
+  }
+
+  .page-intro {
+    @apply pt-12 md:pt-20 pb-8 md:pb-12;
+  }
+
+  .page-title, .h-section {
+    @apply font-display text-ink text-balance;
+    font-weight: 480;
+    letter-spacing: -.035em;
+    line-height: 1.12;
+    font-size: clamp(2.25rem, 6vw, 3.25rem);
   }
 
   .h-section {
-    @apply font-display font-bold tracking-[-0.025em] leading-[1.05] text-3xl md:text-[2.5rem] text-gray-900 text-balance;
-    @apply dark:text-white;
+    font-size: clamp(1.75rem, 4vw, 2.1rem);
+  }
+
+  .text-link {
+    @apply inline-flex items-center gap-1.5 font-medium text-accent hover:underline underline-offset-4;
+  }
+
+  .band {
+    @apply site-width py-12 md:py-16 border-t border-rule;
+  }
+
+  .eyebrow {
+    @apply text-sm font-medium text-muted;
+  }
+
+  .eyebrow-accent {
+    @apply text-accent;
   }
 
   .btn-flat {
-    @apply inline-flex items-center justify-center gap-2 px-[1.125rem] py-[0.7rem] rounded-md border border-transparent text-[0.92rem] font-semibold transition-colors;
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900;
+    @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md border border-transparent font-semibold transition-colors;
   }
 
   .btn-flat-primary {
-    @apply bg-primary-600 text-white hover:bg-primary-700;
-    @apply dark:bg-primary-400 dark:text-gray-950 dark:hover:bg-primary-300;
+    @apply bg-accent text-paper;
   }
+
+  .btn-flat-primary:hover { background: var(--hover); }
 
   .btn-flat-ghost {
-    @apply bg-white border-gray-300 text-gray-900 hover:border-primary-600 hover:text-primary-600;
-    @apply dark:bg-gray-900 dark:border-gray-700 dark:text-white dark:hover:border-primary-400 dark:hover:text-primary-400;
+    @apply border-rule text-ink hover:border-accent hover:text-accent;
   }
 
-  /* Cells share 1px rules: the gap shows the grid's own background. */
   .thin-grid {
-    @apply grid gap-px overflow-hidden rounded-lg border border-gray-300 bg-gray-300;
-    @apply dark:border-gray-800 dark:bg-gray-800;
+    @apply grid gap-px overflow-hidden rounded-lg border border-rule bg-rule;
   }
 
   .thin-cell {
-    @apply flex min-w-0 flex-col gap-3 bg-white p-6;
-    @apply dark:bg-gray-900;
+    @apply flex min-w-0 flex-col gap-3 bg-paper p-6;
   }
 
   .panel {
-    @apply rounded-lg border border-gray-300 bg-white;
-    @apply dark:border-gray-800 dark:bg-gray-900;
+    @apply rounded-lg border border-rule bg-paper;
   }
 
   .field {
-    @apply w-full rounded-md border border-gray-300 bg-gray-100 px-3.5 py-2.5 text-gray-900 placeholder-gray-500;
-    @apply focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500;
-    @apply dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500;
+    @apply w-full min-w-0 rounded-md border px-3.5 py-2.5 text-ink placeholder-muted;
+    background: var(--field);
+    border-color: var(--edge);
+  }
+
+  .field:focus {
+    @apply border-accent outline-none ring-1 ring-accent;
   }
 
   .chip {
-    @apply font-mono text-[0.69rem] px-2 py-[0.2rem] rounded border border-gray-300 bg-gray-100 text-gray-700;
-    @apply dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300;
+    @apply text-sm px-2 py-1 rounded border border-rule text-copy;
   }
 
   .chip-accent {
-    @apply border-transparent bg-primary-50 text-primary-700;
-    @apply dark:bg-primary-900/30 dark:text-primary-300;
+    @apply text-accent;
   }
-
 }
 
 @layer utilities {
@@ -129,6 +198,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .animate-rise {
     animation: none !important;
     opacity: 1 !important;
@@ -140,4 +213,29 @@
     animation: none !important;
     opacity: 0 !important;
   }
+}
+
+/* Keep article prose, including older MDX tables and code, on the same paper. */
+.prose {
+  --tw-prose-body: var(--text);
+  --tw-prose-headings: var(--text);
+  --tw-prose-lead: var(--body);
+  --tw-prose-links: var(--accent);
+  --tw-prose-bold: var(--text);
+  --tw-prose-counters: var(--soft);
+  --tw-prose-bullets: var(--accent);
+  --tw-prose-hr: var(--line);
+  --tw-prose-quotes: var(--body);
+  --tw-prose-quote-borders: var(--accent);
+  --tw-prose-captions: var(--soft);
+  --tw-prose-code: var(--text);
+  --tw-prose-pre-code: #f5f0e5;
+  --tw-prose-pre-bg: #272723;
+  --tw-prose-th-borders: var(--edge);
+  --tw-prose-td-borders: var(--line);
+  text-underline-offset: .2em;
+}
+
+.prose :where(h1, h2, h3, h4):not(:where(.not-prose *)) {
+  font-weight: 500;
 }

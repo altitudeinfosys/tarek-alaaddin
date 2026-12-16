@@ -1,7 +1,7 @@
 # Tarek Alaaddin - Engineering Leader
 
 ## Contact
-- Email: [YOUR_EMAIL]
+- Contact: [Get in Touch](/contact)
 - LinkedIn: [YOUR_LINKEDIN_URL]
 - GitHub: [YOUR_GITHUB_URL]
 - Location: [CITY, STATE]

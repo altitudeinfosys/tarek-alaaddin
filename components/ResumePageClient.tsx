@@ -16,7 +16,7 @@ export default function ResumePageClient() {
       <Hero onAskAI={() => setIsAIModalOpen(true)} />
 
       {/* Experience Section */}
-      <section id="experience" className="band band-grey">
+      <section id="experience" className="band">
         <div className="max-w-6xl mx-auto">
           <div className="eyebrow eyebrow-accent mb-2.5">Experience</div>
           <h2 className="h-section mb-8">Where I&apos;ve worked</h2>
@@ -34,7 +34,7 @@ export default function ResumePageClient() {
       </section>
 
       {/* Fit Check Section */}
-      <section id="fit-check" className="band band-grey">
+      <section id="fit-check" className="band">
         <div className="max-w-6xl mx-auto">
           <div className="eyebrow eyebrow-accent mb-2.5">Fit check</div>
           <h2 className="h-section">Paste a job description.</h2>

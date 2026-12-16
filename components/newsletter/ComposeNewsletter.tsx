@@ -11,7 +11,6 @@ export interface PickerSubscriber {
 
 interface Props {
   viewKey: string
-  defaultTestTo: string
   /** Active subscribers, for the "Specific subscribers" search. */
   subscribers: PickerSubscriber[]
 }
@@ -89,10 +88,10 @@ function confirmNames(emails: string[]): string {
   return more > 0 ? `${shown} and ${more} more` : shown
 }
 
-export default function ComposeNewsletter({ viewKey, defaultTestTo, subscribers }: Props) {
+export default function ComposeNewsletter({ viewKey, subscribers }: Props) {
   const [draft, setDraft] = useState<StoredDraft | null>(null)
   const [secret, setSecret] = useState('')
-  const [testTo, setTestTo] = useState(defaultTestTo)
+  const [testTo, setTestTo] = useState('')
   const [previewHtml, setPreviewHtml] = useState('')
   const [previewError, setPreviewError] = useState('')
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })

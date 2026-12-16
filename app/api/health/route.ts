@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { contactRecipients } from '@/lib/email/mailbox'
 
 /**
  * Health check.
@@ -8,8 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
  * to anyone who hits the URL.
  *
  * Authenticated callers (Bearer CRON_SECRET) get the full `configured` map
- * so operators can confirm a deploy picked up a new env var. Values are
- * still never returned — only presence booleans.
+ * and a count of usable contact destinations. No addresses are returned.
  */
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization')
@@ -20,6 +20,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ status: 'ok' })
   }
 
+  const recipients = contactRecipients(process.env.CONTACT_RECIPIENT_EMAILS, process.env.RECIPIENT_EMAIL)
   return NextResponse.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
@@ -33,12 +34,13 @@ export async function GET(request: NextRequest) {
       newsletterCutoffDate: !!process.env.NEWSLETTER_CUTOFF_DATE,
       turnstileSecret: !!process.env.TURNSTILE_SECRET_KEY,
       turnstileSiteKey: !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+      contactRecipient: !!recipients,
       mailgunApi: !!process.env.MAILGUN_API_KEY, // contact form
       mailgunDomain: !!process.env.MAILGUN_DOMAIN, // contact form
     },
     values: {
       // Non-sensitive values that help confirm which config is live.
-      resendSender: process.env.RESEND_SENDER || 'newsletter@tarekalaaddin.com (default)',
+      contactRecipientCount: recipients?.length ?? 0,
       newsletterCutoffDate: process.env.NEWSLETTER_CUTOFF_DATE || null,
     },
   })

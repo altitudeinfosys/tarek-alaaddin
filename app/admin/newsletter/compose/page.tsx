@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation'
 import { asc, eq } from 'drizzle-orm'
 import { db, subscribers } from '@/lib/db'
 import { hasViewKey } from '@/lib/admin-auth'
-import { REPLY_TO } from '@/lib/email/resend'
 import ComposeNewsletter from '@/components/newsletter/ComposeNewsletter'
 
 export const metadata: Metadata = {
@@ -49,7 +48,7 @@ export default async function ComposePage({ searchParams }: PageProps) {
             </a>
           </p>
         </div>
-        <ComposeNewsletter viewKey={viewKey} defaultTestTo={REPLY_TO} subscribers={activeSubscribers} />
+        <ComposeNewsletter viewKey={viewKey} subscribers={activeSubscribers} />
       </div>
     </div>
   )

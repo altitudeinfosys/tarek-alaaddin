@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { upsertSubscriber } from '@/lib/db/subscribers'
-import { resend, FROM, REPLY_TO } from '@/lib/email/resend'
+import { resend, newsletterSender } from '@/lib/email/resend'
 import { renderWelcomeEmail } from '@/lib/email/templates'
 import { syncContactUpsert } from '@/lib/email/audience'
 import { notifyNewSubscriber } from '@/lib/notify/subscriber'
@@ -68,9 +68,8 @@ export async function POST(request: NextRequest) {
           unsubscribeToken: result.subscriber.unsubscribeToken,
         })
         await resend.emails.send({
-          from: FROM,
+          ...newsletterSender,
           to: result.subscriber.email,
-          replyTo: REPLY_TO,
           subject,
           html,
           text,

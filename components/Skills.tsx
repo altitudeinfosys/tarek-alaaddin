@@ -133,16 +133,16 @@ const SKILL_CATEGORIES = [
 
 export default function Skills() {
   return (
-    <div className="thin-grid sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
       {SKILL_CATEGORIES.map((category, i) => (
         // An odd count leaves a hole in the last row; the final cell spans it
         <div
           key={category.name}
-          className={`thin-cell ${
+          className={`border-t border-rule pt-5 ${
             i === SKILL_CATEGORIES.length - 1 && SKILL_CATEGORIES.length % 2 === 1 ? 'sm:col-span-2' : ''
           }`}
         >
-          <h3 className="font-display text-base font-bold tracking-[-0.01em] text-gray-900 dark:text-white">
+          <h3 className="font-display text-2xl font-medium mb-4">
             {category.name}
           </h3>
 
@@ -150,7 +150,7 @@ export default function Skills() {
             {category.skills.map((skill) => (
               <li key={skill.name} className="flex items-baseline justify-between gap-3">
                 <span className="text-gray-900 dark:text-gray-100">{skill.name}</span>
-                <span className="font-mono text-[0.66rem] uppercase tracking-[0.08em] text-gray-600 dark:text-gray-400">
+                <span className="text-sm text-muted">
                   {skill.level}
                 </span>
               </li>

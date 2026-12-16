@@ -57,7 +57,7 @@ export default function EndOfPostNewsletterCard({
   return (
     <section
       aria-labelledby="endofpost-newsletter-heading"
-      className="mt-12 rounded-xl border border-gray-300 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/60 p-6 md:p-8"
+      className="mt-12 border-y border-rule py-8"
     >
       {status === 'success' ? (
         <div className="text-center py-2">
@@ -71,7 +71,7 @@ export default function EndOfPostNewsletterCard({
           <div className="max-w-xl">
             <h3
               id="endofpost-newsletter-heading"
-              className="text-xl md:text-2xl font-display font-bold tracking-[-0.02em] text-gray-900 dark:text-white"
+              className="text-xl md:text-2xl font-display font-medium tracking-[-0.02em] text-gray-900 dark:text-white"
             >
               {heading}
             </h3>
@@ -98,16 +98,16 @@ export default function EndOfPostNewsletterCard({
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               aria-label="First name"
-              className="px-3.5 py-2.5 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="field"
             />
             <input
               type="email"
               required
-              placeholder="you@example.com"
+              placeholder="Your email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-label="Email address"
-              className="px-3.5 py-2.5 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="field"
             />
             <button
               type="submit"
@@ -118,7 +118,7 @@ export default function EndOfPostNewsletterCard({
             </button>
             {error && <p className="col-span-full text-xs text-red-600 dark:text-red-400">{error}</p>}
           </form>
-          <p className="mt-3 text-[11px] text-gray-500 dark:text-gray-500">
+          <p className="mt-3 text-sm text-muted">
             No spam. One email per post. Unsubscribe anytime.
           </p>
         </>

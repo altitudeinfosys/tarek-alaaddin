@@ -14,35 +14,20 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark')
-  const [mounted, setMounted] = useState(false)
-
+  const [theme, setTheme] = useState<Theme>('light')
   useEffect(() => {
-    setMounted(true)
-    // Dark is the default. Only an explicit toggle overrides it; the old
-    // 'theme' key is ignored because it was written on every visit, not by choice.
-    if (localStorage.getItem(THEME_CHOICE_KEY) === 'light') {
-      setTheme('light')
-    }
+    // Pick up the pre-paint choice from the root layout.
+    setTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light')
   }, [])
 
-  useEffect(() => {
-    if (!mounted) return
-
-    const root = document.documentElement
-    if (theme === 'dark') {
-      root.classList.add('dark')
-    } else {
-      root.classList.remove('dark')
-    }
-  }, [theme, mounted])
-
   const toggleTheme = () => {
-    setTheme((prev) => {
-      const next = prev === 'light' ? 'dark' : 'light'
+    const next = document.documentElement.classList.toggle('dark') ? 'dark' : 'light'
+    setTheme(next)
+    try {
       localStorage.setItem(THEME_CHOICE_KEY, next)
-      return next
-    })
+    } catch {
+      // The toggle still works when the browser blocks storage.
+    }
   }
 
   // Children always render, including on the server, so crawlers and the first

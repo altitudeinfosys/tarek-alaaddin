@@ -13,7 +13,7 @@ For day-to-day newsletter operations see [`docs/NEWSLETTER-RUNBOOK.md`](docs/NEW
 | `RESEND_API_KEY` | ✅ | Resend Pro API key. Powers welcome emails, broadcasts via cron, and audience sync. |
 | `RESEND_AUDIENCE_ID` | optional | Resend audience/segment ID the site mirrors subscribers into. Defaults to the existing "General" audience (`fd886bd2-4e69-43ad-a8de-d876ec34c689`). |
 | `RESEND_SENDER` | optional | From-address for emails. Default: `newsletter@tarekalaaddin.com`. |
-| `RESEND_REPLY_TO` | optional | Reply-to address. Default: `tarek@tarekalaaddin.com`. |
+| `RESEND_REPLY_TO` | optional | Set only to a verified mailbox. No default Reply-To header. |
 | `DATABASE_URL` | ✅ | Neon Postgres connection string. Source of truth for subscribers. |
 | `CRON_SECRET` | ✅ | Bearer token guarding the cron, the subscribers API, the sends API, and the detailed health check. Send it only in the `Authorization` header, never in a URL. |
 | `ADMIN_VIEW_KEY` | ✅ | Key for the admin dashboard and operator guide URLs (`?key=`). It can view subscribers but can't trigger sends. |
@@ -45,8 +45,12 @@ The contact form at `/contact` uses Mailgun, not Resend. These are independent f
 
 | Variable | Required for contact form | What it is |
 |---|---|---|
+| `CONTACT_RECIPIENT_EMAILS` | Preferred | Server-only, comma-separated contact destinations. Configure both verified inboxes here. |
+| `RECIPIENT_EMAIL` | Fallback | A single verified mailbox used for contact only if the list variable is absent. Keep existing notification settings intact. |
 | `MAILGUN_API_KEY` | ✅ | Mailgun API key. |
 | `MAILGUN_DOMAIN` | ✅ | Verified Mailgun domain for sending (e.g. `mg.tarekalaaddin.com`). |
+
+For example, use `CONTACT_RECIPIENT_EMAILS=one@example.test,two@example.test` in local fixtures only. The form trims entries and deduplicates them case-insensitively before one Mailgun request. A blank, malformed or retired entry or fewer than two distinct addresses blocks the entire send, including fallback. The authenticated health check reports readiness and `values.contactRecipientCount` without addresses. A count of one indicates the legacy fallback. Never use a public environment variable for either setting.
 
 ---
 

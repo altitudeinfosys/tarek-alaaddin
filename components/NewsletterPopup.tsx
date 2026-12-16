@@ -14,8 +14,8 @@ const DISMISS_DURATION_MS = 3 * 24 * 60 * 60 * 1000 // 3 days (was 7)
 const SCROLL_THRESHOLD = 0.25 // fire earlier (was 0.5)
 const TIME_FALLBACK_MS = 45_000 // show after 45s regardless of scroll
 const EXIT_INTENT_MIN_MS = 10_000 // don't exit-intent-trigger instantly on load
-// Homepage has its own footer signup; don't stack the popup on top of it.
-const EXCLUDED_PATHS = ['/', '/subscribe', '/thank-you']
+// Homepage has its own inline signup; don't stack the popup on top of it.
+const EXCLUDED_PATHS = ['/', '/contact', '/subscribe', '/thank-you']
 
 type PopupState = 'hidden' | 'visible' | 'submitting' | 'success'
 
@@ -140,15 +140,15 @@ export default function NewsletterPopup() {
     }
   }
 
-  if (state === 'hidden') return null
+  if (state === 'hidden' || EXCLUDED_PATHS.includes(pathname)) return null
 
   return (
     <div className="fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] sm:w-96 animate-slide-up">
-      <div className="rounded-lg bg-white dark:bg-gray-900 shadow-xl border border-gray-300 dark:border-gray-700 p-5">
+      <div className="rounded-lg bg-paper shadow-xl border border-gray-300 dark:border-gray-700 p-5">
         {/* Close button */}
         <button
           onClick={dismiss}
-          className="absolute top-3 right-3 rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-500 dark:hover:text-gray-300"
+          className="absolute top-3 right-3 rounded-md p-1 text-muted hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-500 dark:hover:text-gray-300"
           aria-label="Close newsletter popup"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -193,6 +193,7 @@ export default function NewsletterPopup() {
               <input
                 type="text"
                 placeholder="First name"
+                aria-label="First name"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 className="field px-3 py-2 text-sm"
@@ -201,6 +202,7 @@ export default function NewsletterPopup() {
               <input
                 type="email"
                 placeholder="Email address"
+                aria-label="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -229,7 +231,7 @@ export default function NewsletterPopup() {
                 )}
               </button>
 
-              <p className="text-[10px] text-gray-400 dark:text-gray-500 text-center">
+              <p className="text-xs text-muted text-center">
                 No spam. Unsubscribe anytime.
               </p>
             </form>

@@ -76,13 +76,13 @@ export default function Experience() {
   const [expandedId, setExpandedId] = useState<number | null>(null)
 
   return (
-    <div className="overflow-hidden rounded-lg border border-gray-300 dark:border-gray-800 divide-y divide-gray-300 dark:divide-gray-800 bg-white dark:bg-gray-900">
+    <div className="divide-y divide-rule border-y border-rule">
       {EXPERIENCES.map((exp) => (
-        <article key={exp.id} className="grid md:grid-cols-[13.5rem_1fr] gap-x-8 gap-y-4 px-5 py-6 md:px-6 md:py-7">
+        <article key={exp.id} className="grid md:grid-cols-[13.5rem_1fr] gap-x-8 gap-y-4 py-6 md:py-7">
           {/* When / where */}
           <div className="flex flex-col items-start gap-1.5">
-            <span className="font-mono font-medium text-[0.82rem] text-gray-900 dark:text-white">{exp.period}</span>
-            <span className="font-mono text-[0.69rem] uppercase tracking-[0.08em] text-gray-600 dark:text-gray-400">
+            <span className="font-medium text-ink">{exp.period}</span>
+            <span className="text-sm text-muted">
               {exp.location}
             </span>
             {exp.current && <span className="chip chip-accent mt-1">CURRENT</span>}
@@ -90,7 +90,7 @@ export default function Experience() {
 
           {/* Role */}
           <div>
-            <h3 className="font-display text-xl font-bold tracking-[-0.015em] leading-tight text-gray-900 dark:text-white">
+            <h3 className="font-display text-2xl font-medium tracking-[-0.015em] leading-tight text-gray-900 dark:text-white">
               {exp.title}
             </h3>
             <p className="mt-1 font-medium text-[0.95rem] text-primary-700 dark:text-primary-400">{exp.company}</p>

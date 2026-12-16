@@ -1,76 +1,32 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Turnstile from '@/components/Turnstile'
 import TopicSelector from './TopicSelector'
 import Button from '@/components/ui/Button'
-
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
+import { siteKey, useNewsletterSignup } from './useNewsletterSignup'
 
 export default function NewsletterForm() {
-  const router = useRouter()
-  const [formData, setFormData] = useState({
-    email: '',
-    firstName: '',
-  })
-  const [topics, setTopics] = useState({
-    productivity: true,
-    ai: false,
-    marketing: false,
-  })
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
-  const [errorMessage, setErrorMessage] = useState('')
+  // Keep the default form in the static HTML while Next resolves the query.
+  return (
+    <Suspense fallback={<SignupForm aiOnly={false} />}>
+      <FormWithTopic />
+    </Suspense>
+  )
+}
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+function FormWithTopic() {
+  const aiOnly = useSearchParams().get('topic') === 'ai'
+  return <SignupForm key={aiOnly ? 'ai' : 'default'} aiOnly={aiOnly} />
+}
 
-    // Validate at least one topic is selected
-    if (!topics.productivity && !topics.ai && !topics.marketing) {
-      setStatus('error')
-      setErrorMessage('Please select at least one topic')
-      return
-    }
-
-    // Only require Turnstile token if Turnstile is enabled
-    if (TURNSTILE_SITE_KEY && !turnstileToken) {
-      setStatus('error')
-      setErrorMessage('Please complete the verification')
-      return
-    }
-
-    setStatus('loading')
-    setErrorMessage('')
-
-    try {
-      const response = await fetch('/api/newsletter/subscribe', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...formData,
-          topics,
-          turnstileToken,
-        }),
-      })
-
-      if (!response.ok) {
-        const data = await response.json()
-        throw new Error(data.error || 'Failed to subscribe')
-      }
-
-      // Redirect to thank you page on success
-      router.push('/thank-you')
-    } catch (error) {
-      setStatus('error')
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to subscribe. Please try again.')
-    }
-  }
+function SignupForm({ aiOnly }: { aiOnly: boolean }) {
+  const { formData, setFormData, topics, setTopics, pending, error, submit, attempt, verification } =
+    useNewsletterSignup(aiOnly)
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={submit} method="post" className="space-y-6">
       {/* Email */}
       <div>
         <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -83,7 +39,7 @@ export default function NewsletterForm() {
           value={formData.email}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
           className="field py-3"
-          placeholder="you@example.com"
+          placeholder="Your email address"
         />
       </div>
 
@@ -106,33 +62,26 @@ export default function NewsletterForm() {
       <TopicSelector selectedTopics={topics} onChange={setTopics} />
 
       {/* Error Message */}
-      {status === 'error' && (
+      {error && (
         <div
           role="alert"
           aria-live="polite"
           className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-md text-red-700 dark:text-red-300"
         >
-          {errorMessage}
+          {error}
         </div>
       )}
 
-      {/* Cloudflare Turnstile */}
-      {TURNSTILE_SITE_KEY && (
-        <Turnstile
-          siteKey={TURNSTILE_SITE_KEY}
-          onVerify={(token) => setTurnstileToken(token)}
-          onError={() => setTurnstileToken(null)}
-        />
-      )}
+      {siteKey && <Turnstile key={attempt} {...verification} />}
 
       {/* Submit Button */}
       <Button
         type="submit"
-        disabled={status === 'loading'}
+        disabled={pending}
         fullWidth
         size="lg"
       >
-        {status === 'loading' ? (
+        {pending ? (
           <span className="flex items-center justify-center">
             Subscribing...
             <svg className="ml-2 h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24">

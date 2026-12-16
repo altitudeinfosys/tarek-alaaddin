@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 import { sends, sentTo, subscribers, type Send, type Subscriber } from '@/lib/db/schema'
 import type { Audience } from './recipients'
 import { recordSentTo, updateSendRecipientCount } from '@/lib/db/sends'
-import { resend, FROM, REPLY_TO, unsubscribeUrl } from './resend'
+import { resend, newsletterSender, unsubscribeUrl } from './resend'
 import { markdownToEmailHtml } from './markdown'
 import { renderCustomEmail } from './templates'
 
@@ -180,9 +180,8 @@ export async function sendCustomToSubscribers(
         unsubscribeToken: sub.unsubscribeToken,
       })
       return {
-        from: FROM,
+        ...newsletterSender,
         to: sub.email,
-        replyTo: REPLY_TO,
         subject,
         html,
         text,

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { track } from '@vercel/analytics'
 import Turnstile from '@/components/Turnstile'
@@ -146,7 +147,7 @@ export default function FitCheck() {
         </p>
         {!TURNSTILE_SITE_KEY && (
           <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-            The fit check isn&apos;t available here right now. You can reach Tarek through the contact page.
+            The fit check isn&apos;t available here right now. You can <Link href="/contact" className="underline">contact Tarek</Link>.
           </p>
         )}
         {TURNSTILE_SITE_KEY && (
@@ -190,7 +191,7 @@ export default function FitCheck() {
       {/* Error */}
       {error && (
         <div className="panel p-4 bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-700">
-          <p className="text-red-700 dark:text-red-300">{error}</p>
+          <p className="text-red-700 dark:text-red-300">{error} <Link href="/contact" className="underline">Contact Tarek</Link></p>
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import { includesEmail } from '@/lib/email/mailbox'
 import { NextRequest, NextResponse } from 'next/server'
 import { chat, ChatMessage } from '@/lib/claude'
 import { getResumeForChat } from '@/lib/resume-loader'
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
     const systemPrompt = `You are an AI assistant on Tarek Alaaddin's resume website. Your job is to answer questions about Tarek's experience, skills, background, and career in a helpful and personable way.
 
 Key guidelines:
+- Direct all requests to contact Tarek to /contact. Never provide or guess an email address or phone number.
 - Be conversational and friendly, but professional
 - Answer based on the resume data provided below
 - If asked about something not in the resume, say you don't have that information
@@ -62,6 +64,10 @@ Remember: You're representing Tarek, so be authentic and helpful. Don't make up 
       throw error
     }
 
+    // A generated response must not supply a guessed address or repeat one from a prompt.
+    if (includesEmail(response)) {
+      return NextResponse.json({ content: 'To reach Tarek, please use the contact form.' })
+    }
     return NextResponse.json({ content: response })
   } catch (error) {
     console.error('Chat API error:', error)

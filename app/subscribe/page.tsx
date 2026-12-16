@@ -20,69 +20,58 @@ export const metadata: Metadata = {
 
 export default function SubscribePage() {
   return (
-    <div className="bg-white dark:bg-gray-900 min-h-screen">
-      <div className="max-w-3xl mx-auto py-16 px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <div className="chip chip-accent inline-flex items-center uppercase tracking-[0.08em] px-2.5 py-1 mb-6">
-            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-            Newsletter
-          </div>
-
-          <h1 className="font-display font-bold tracking-[-0.035em] leading-[1.05] text-4xl md:text-[3.25rem] text-gray-900 dark:text-white text-balance mb-6">
+    <div className="site-width page-intro">
+      <div className="max-w-[40rem] mx-auto">
+        <header>
+          <h1 className="page-title mb-4">
             Get new posts by email
           </h1>
 
-          <p className="text-xl text-gray-600 dark:text-gray-300 mb-8">
+          <p className="text-lg text-copy mb-8">
             Practical notes on AI tooling, automation, and building software that ships —
             straight from what I learn shipping Taskitos, ExpandNote, SayCopy, and PropertyPulse360.
           </p>
+        </header>
 
-          {/* What You'll Get */}
-          <div className="panel bg-gray-100 dark:bg-gray-950 p-6 mb-12 text-left">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
-              What You'll Get:
-            </h2>
-            <ul className="space-y-3">
-              <li className="flex items-start">
-                <svg className="w-5 h-5 text-primary-600 dark:text-primary-400 mr-3 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-gray-700 dark:text-gray-300">
-                  <strong>Every new post, as it publishes:</strong> AI engineering, automation, and productivity — no digests, no filler
-                </span>
-              </li>
-              <li className="flex items-start">
-                <svg className="w-5 h-5 text-primary-600 dark:text-primary-400 mr-3 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-gray-700 dark:text-gray-300">
-                  <strong>Tools I actually use:</strong> Claude, agents, MCP, n8n — what works and what only demos well
-                </span>
-              </li>
-              <li className="flex items-start">
-                <svg className="w-5 h-5 text-primary-600 dark:text-primary-400 mr-3 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-gray-700 dark:text-gray-300">
-                  <strong>Build notes:</strong> What it takes to ship apps solo, from idea to the App Store
-                </span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Form */}
-        <div className="panel p-6 md:p-8">
-          <NewsletterForm />
-        </div>
+        <NewsletterForm />
 
         {/* Trust Signals */}
-        <div className="mt-8 text-center text-sm text-gray-500 dark:text-gray-400">
+        <div className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
           <p>Join the newsletter. No spam. Unsubscribe anytime.</p>
           <p className="mt-2">I respect your privacy and will never share your email.</p>
+        </div>
+
+        {/* What You'll Get */}
+        <div className="border-t border-rule mt-10 pt-8">
+          <h2 className="font-display text-2xl font-medium mb-4">
+            What you’ll get
+          </h2>
+          <ul className="space-y-3">
+            <li className="flex items-start">
+              <svg className="w-5 h-5 text-primary-600 dark:text-primary-400 mr-3 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              <span className="text-gray-700 dark:text-gray-300">
+                <strong>Every new post, as it publishes:</strong> AI engineering, automation, and productivity — no digests, no filler
+              </span>
+            </li>
+            <li className="flex items-start">
+              <svg className="w-5 h-5 text-primary-600 dark:text-primary-400 mr-3 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              <span className="text-gray-700 dark:text-gray-300">
+                <strong>Tools I actually use:</strong> Claude, agents, MCP, n8n — what works and what only demos well
+              </span>
+            </li>
+            <li className="flex items-start">
+              <svg className="w-5 h-5 text-primary-600 dark:text-primary-400 mr-3 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              <span className="text-gray-700 dark:text-gray-300">
+                <strong>Build notes:</strong> What it takes to ship apps solo, from idea to the App Store
+              </span>
+            </li>
+          </ul>
         </div>
       </div>
     </div>

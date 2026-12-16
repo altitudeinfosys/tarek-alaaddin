@@ -68,18 +68,18 @@ export default function CategoryPage({ params }: CategoryPageProps) {
   const label = categoryLabel(group)
 
   return (
-    <div className="bg-white dark:bg-gray-900 min-h-screen">
+    <div className="bg-paper min-h-screen">
       <BreadcrumbSchema
         items={[
           { name: 'Blog', path: '/blog' },
           { name: label, path: `/blog/category/${group}` },
         ]}
       />
-      <div className="max-w-[76rem] mx-auto py-14 md:py-[4.5rem] px-4 sm:px-6 lg:px-8">
+      <div className="site-width page-intro">
         <div className="mb-10">
           <Link
             href="/blog"
-            className="inline-flex items-center font-mono text-xs uppercase tracking-[0.08em] text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 mb-6"
+            className="inline-flex items-center text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 mb-6"
           >
             <svg className="w-3.5 h-3.5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -87,18 +87,18 @@ export default function CategoryPage({ params }: CategoryPageProps) {
             All posts
           </Link>
           <div className="eyebrow eyebrow-accent mb-3">Category</div>
-          <h1 className="font-display font-bold tracking-[-0.035em] leading-[1.02] text-[2.5rem] sm:text-6xl text-gray-900 dark:text-white mb-4">
+          <h1 className="page-title mb-4">
             {label}
           </h1>
           <p className="text-[1.15rem] text-gray-700 dark:text-gray-300 max-w-2xl">
             {CATEGORY_DESCRIPTIONS[group]}
           </p>
-          <p className="font-mono text-xs uppercase tracking-[0.08em] text-gray-600 dark:text-gray-400 mt-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-4">
             {posts.length} {posts.length === 1 ? 'post' : 'posts'}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="divide-y divide-rule border-y border-rule">
           {posts.map((post) => (
             <BlogCard key={post.slug} post={post} />
           ))}

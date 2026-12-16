@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useRef, useEffect } from 'react'
 
 interface AskAIModalProps {
@@ -129,7 +130,7 @@ export default function AskAIModal({ isOpen, onClose }: AskAIModalProps) {
 
       {/* Modal */}
       <div className="flex min-h-full items-end justify-center p-4 sm:items-center">
-        <div className="relative w-full max-w-2xl transform overflow-hidden rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl transition-all">
+        <div className="relative w-full max-w-2xl transform overflow-hidden rounded-lg border border-gray-300 dark:border-gray-700 bg-paper shadow-xl transition-all">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-6 py-4">
             <div className="flex items-center gap-3">
@@ -159,7 +160,7 @@ export default function AskAIModal({ isOpen, onClose }: AskAIModalProps) {
             </div>
             <button
               onClick={onClose}
-              className="rounded-md p-2 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-500 dark:hover:text-gray-300"
+              className="rounded-md p-2 text-muted hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-500 dark:hover:text-gray-300"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -203,6 +204,9 @@ export default function AskAIModal({ isOpen, onClose }: AskAIModalProps) {
                       }`}
                     >
                       <p className="whitespace-pre-wrap">{message.content}</p>
+                      {message.role === 'assistant' && /contact|reach tarek/i.test(message.content) && (
+                        <Link className="underline" href="/contact">Contact Tarek</Link>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -231,7 +235,7 @@ export default function AskAIModal({ isOpen, onClose }: AskAIModalProps) {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask a question..."
-                className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-4 py-2 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 placeholder-gray-400 dark:placeholder-gray-500"
+                className="field flex-1"
                 disabled={isLoading}
               />
               <button
