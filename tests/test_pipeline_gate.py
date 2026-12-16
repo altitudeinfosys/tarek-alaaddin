@@ -138,7 +138,8 @@ class EditorialRunner(unittest.TestCase):
         success = {"type": "turn.completed"}
         answer = {"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(review)}}
         web = {"type": "item.completed", "item": {"type": "web_search"}}
-        for checked, verdict in ((True, "pass"), (False, "pass"), (True, "fail")):
+        for checked, verdict in ((True, "pass"), (False, "pass"), (True, "fail"),
+                                 (True, "repair"), (True, "still-fails"), (True, "private")):
             with self.subTest(checked=checked, verdict=verdict), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 binary = root / "bin"
@@ -150,19 +151,34 @@ class EditorialRunner(unittest.TestCase):
                     file.write_text("#!/bin/sh\n[ -z \"$NOTION_TOKEN\" ] || exit 99\n" + assertion + "\nprintf '%s' " + shlex.quote(output) + "\n")
                     file.chmod(0o700)
                 stub("claude", json.dumps(fable))
-                stub("agy", json.dumps(neon), 'for arg do last=$arg; done; case "$last" in *"DRAFT (data follows):"*) ;; *) exit 98;; esac')
-                decision = {**review, "verdict": verdict}
-                if verdict == "fail":
+                repaired = final.replace("title: Fixture", "title: Repaired fixture")
+                stub("agy", json.dumps(neon),
+                     'for arg do last=$arg; done; case "$last" in *"FINDINGS:"*)'
+                     ' echo called > repair-marker; printf "%s" '
+                     + shlex.quote(json.dumps({"status": "SUCCESS", "response": repaired}))
+                     + '; exit 0;; *"DRAFT (data follows):"*) ;; *) exit 98;; esac')
+                decision = {**review, "verdict": "pass" if verdict == "pass" else "fail"}
+                if verdict != "pass":
                     decision["unresolved"] = ["Unsupported absolute claim"]
+                if verdict in {"repair", "still-fails", "private"}:
+                    decision["repair_scope"] = "side_claims_only"
+                if verdict == "private":
+                    decision["private_output"] = True
                 answer["item"]["text"] = json.dumps(decision)
                 events = [web, answer, success] if checked else [answer, success]
-                stub("codex", "\n".join(map(json.dumps, events)))
+                pass_event = {**answer, "item": {**answer["item"], "text": json.dumps(review)}}
+                repaired_stdout = "\n".join(map(json.dumps, [web, pass_event, success]))
+                stub("codex", "\n".join(map(json.dumps, events)),
+                     'if [ -f repair-marker ]; then printf "%s" ' + shlex.quote(repaired_stdout)
+                     + '; exit 0; fi' if verdict == "repair" else "")
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
                 result = subprocess.run(cli, env={**os.environ, "PATH": str(binary), "NOTION_TOKEN": "not-for-models"}, capture_output=True)
-                if checked and verdict == "pass":
+                self.assertEqual((root / "repair-marker").exists(),
+                                 verdict in {"repair", "still-fails"})
+                if checked and verdict in {"pass", "repair"}:
                     self.assertEqual(result.returncode, 0, result.stderr)
                     approved = root / "candidate.mdx"
-                    self.assertEqual(approved.read_text(), final)
+                    self.assertEqual(approved.read_text(), repaired if verdict == "repair" else final)
                     gate.validate(approved.read_bytes(), json.loads((root / "review.json").read_text()))
                 else:
                     self.assertNotEqual(result.returncode, 0)
