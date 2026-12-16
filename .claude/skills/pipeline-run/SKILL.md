@@ -81,6 +81,14 @@ Load these as needed during the relevant phase:
 
 ## Process
 
+### Topic override
+
+For an explicit topic override, skip Notion setup and checks, ExpandNote import, and Notion
+queue reads and writes for the entire run. Treat the override text as `topic_context`.
+Apply the same local public-safety screen as Phase 1 before any search or model-provider
+request. On private or uncertain input, stop and record a generic local reason only. During
+an override, keep status and results in the local log instead of any queue mutation.
+
 ### Phase 0: Pre-Flight Checks
 
 1. **Load environment variables** — ensure `NOTION_TOKEN` is available:
@@ -181,56 +189,25 @@ Read `references/notion-api.md` for query patterns.
 
 ### Phase 1.5: Research Topic
 
-Before generating content, thoroughly research every product, tool, and technology mentioned in the topic. The Notion topic + context from the note body tells you *what* to research — this phase ensures every fact in the article is **current and verified from live sources**.
-
-> **CRITICAL**: Do NOT rely on internal knowledge for specific facts (pricing, features, model names, API details, version numbers, benchmarks). Your training data has a cutoff and WILL be outdated. Every specific claim must come from a web page you actually visited during this phase.
-
-**Step 0 — Get the current date**: Determine today's month and year. Include this in ALL search queries to surface the most recent information. Example: search for `"Claude Code features March 2026"` not just `"Claude Code features"`.
-
-1. **Parse the topic AND topic_context** for every product, tool, framework, API, or service mentioned or implied.
-
-2. **For each product/tool**, perform this research sequence:
-
-   a. **Search with current date** using `WebSearch`:
-      - `"{tool name}" {current month} {current year}` (general recency check)
-      - `"{tool name}" features pricing {current year}`
-      - `"{tool name}" changelog OR "what's new" OR release notes {current year}`
-      - If comparison topic: `"{tool A}" vs "{tool B}" {current year}`
-
-   b. **Actually visit and READ pages** using `WebFetch` — this is NOT optional:
-      - Fetch the official docs page (use Known URLs table below if available)
-      - Fetch at least 2-3 search results per tool — read them fully
-      - Fetch any changelog / "what's new" / release notes page
-      - Extract specific facts: exact names, numbers, dates, pricing tiers, API limits
-
-   c. **Minimum research depth per tool**: 2 official doc pages read + 1 recent article or changelog. If a tool is central to the article topic, go deeper — 4-5 pages.
-
-3. **Known documentation URLs** — fetch these FIRST for common tools:
-
-   | Tool | Documentation URL |
-   |------|------------------|
-   | Claude Code | https://docs.anthropic.com/en/docs/claude-code |
-   | Cursor | https://docs.cursor.com |
-   | Vercel | https://vercel.com/docs |
-   | Supabase | https://supabase.com/docs |
-   | Next.js | https://nextjs.org/docs |
-   | Trigger.dev | https://trigger.dev/docs |
-   | Modal | https://modal.com/docs |
-   | OpenAI | https://platform.openai.com/docs |
-   | Gemini | https://ai.google.dev/docs |
-
-4. **Compile a research log** with verified facts only:
-   - For each source: URL, key facts extracted, date of source content
-   - Flag any source older than 6 months — search again to check if info has changed
-   - Prioritize sources from the last 3 months
-
-5. **Staleness rule** — if you cannot find a current source (< 6 months old) for a specific claim, either:
-   - Drop the claim from the article, OR
-   - Include it with a caveat like "as of [date]" and note it may have changed
-
-6. **Pass the research log** (with source URLs) to Phase 2 as context for blog generation. The blog must cite only facts from this log.
-
-7. **Personal-claim guard**: If `topic_context` does not contain Tarek-supplied first-person anecdotes or personal numbers, do NOT generate any in Phase 2. The blog can still take a strong opinion, but it cannot fabricate "I did X" stories or specific personal magnitudes ("47 hours saved", "tested 12 frameworks", "ran 700 experiments", "11% improvement on my training run"). Hooks must be sourced from the research log or framed as observation/industry pattern/question — never as invented personal experience. Specific numbers in the post must trace back to a research-log source; otherwise replace with a vague magnitude ("dozens", "noticeably faster") or remove.
+1. Start with the article's central point and intended reader. Identify 1–4 material claims
+   needed to make that point, and verify any additional high-stakes claims you retain.
+   Don't research a tool merely because it is mentioned; omit unsupported incidental facts.
+2. Open and read the evidence that directly supports each claim. Start with primary sources:
+   official docs and release notes, standards, legislation and official status records, or
+   the original study. Add independent corroboration if sources conflict or the stakes
+   warrant it. There is no page-count or source quota per tool.
+3. Check volatile claims against a current authoritative source, and record the date of the
+   check. This includes prices, product and model availability, software versions and features,
+   live benchmark comparisons, and legislative status. An older source can still be the right
+   evidence for an enduring standard or historical event; confirm that the cited standard or
+   version applies, and use its date where relevant. Drop unverified claims; date historical
+   evidence rather than presenting it as current.
+4. Pass the minimal research log (claim, source URL, relevant evidence, and applicable date
+   or version) to Phase 2. The independent checker still verifies all material claims in the
+   final candidate, including any the writers added.
+5. Use first-person experiences or personal figures only if Tarek supplied them for public use.
+   Do not invent anecdotes or personal metrics. Make hypothetical examples explicit; remove
+   any specific number the available evidence does not support.
 
 ### Phase 2: Generate Blog Post
 
