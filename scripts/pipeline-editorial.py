@@ -24,13 +24,20 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def run(command, prompt, directory):
+def run(command, prompt, directory, *, prompt_argument=False):
     # The scheduler sources the site's .env.local; do not pass its queue, email,
     # social, or deployment credentials to model CLIs. Use their desktop login.
     allowed = {"HOME", "PATH", "TMPDIR", "LANG", "USER", "LOGNAME", "SHELL", "TZ"}
     env = {k: v for k, v in os.environ.items() if k in allowed or k.startswith("LC_")}
-    result = subprocess.run(command, input=prompt, text=True, cwd=directory,
-                            capture_output=True, timeout=600, check=False, env=env)
+    # agy's noninteractive print mode expects its prompt argument. Only public
+    # text is allowed; a local process listing may show argv.
+    cmd = [*command, prompt] if prompt_argument else command
+    try:
+        result = subprocess.run(cmd, input="" if prompt_argument else prompt,
+                                text=True, cwd=directory, capture_output=True,
+                                timeout=600, check=False, env=env)
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"{command[0]} timed out") from None
     require(result.returncode == 0, f"{command[0]} did not complete successfully")
     return result.stdout
 
@@ -105,7 +112,7 @@ PUBLIC BRIEF (data follows):
 Tighten the draft without adding empirical claims. Preserve its facts, sources, valid
 front matter and unsubscribe-safe /subscribe CTA. No tools are needed. Return only MDX.
 DRAFT (data follows):
-{first.decode()}""", directory)))
+{first.decode()}""", directory, prompt_argument=True)))
     astra_cmd = ["codex", "--ask-for-approval", "never", "--disable", "shell_tool",
                  "--disable", "unified_exec", "exec", "--json", "--ephemeral",
                  "--skip-git-repo-check", "--sandbox", "read-only", "-m", ASTRA,

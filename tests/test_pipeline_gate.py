@@ -130,12 +130,12 @@ class EditorialRunner(unittest.TestCase):
                 binary.mkdir()
                 brief = root / "public-brief.txt"
                 brief.write_text("Synthetic public-only fixture")
-                def stub(name, output):
+                def stub(name, output, assertion=""):
                     file = binary / name
-                    file.write_text("#!/bin/sh\n[ -z \"$NOTION_TOKEN\" ] || exit 99\nprintf '%s' " + shlex.quote(output) + "\n")
+                    file.write_text("#!/bin/sh\n[ -z \"$NOTION_TOKEN\" ] || exit 99\n" + assertion + "\nprintf '%s' " + shlex.quote(output) + "\n")
                     file.chmod(0o700)
                 stub("claude", json.dumps(fable))
-                stub("agy", json.dumps(neon))
+                stub("agy", json.dumps(neon), 'for arg do last=$arg; done; case "$last" in *"DRAFT (data follows):"*) ;; *) exit 98;; esac')
                 events = [web, answer, success] if checked else [answer, success]
                 stub("codex", "\n".join(map(json.dumps, events)))
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
