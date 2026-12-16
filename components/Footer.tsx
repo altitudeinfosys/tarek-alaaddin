@@ -47,7 +47,7 @@ const FOOTER_LINKS = [
   { name: 'Blog', href: '/blog' },
   { name: 'Videos', href: '/videos' },
   { name: 'Products', href: '/products' },
-  { name: 'Resume', href: '/resume' },
+  { name: 'Résumé', href: '/resume' },
   { name: 'Contact', href: '/contact' },
   { name: 'Subscribe', href: '/subscribe' },
   { name: 'RSS', href: '/feed.xml' },
@@ -56,13 +56,13 @@ const FOOTER_LINKS = [
 export default function Footer() {
   const currentYear = new Date().getFullYear()
 
-  const headingClass = 'eyebrow mb-3.5'
+  const headingClass = 'font-display text-xl font-medium mb-3'
   const linkClass = 'text-gray-700 hover:text-primary-600 dark:text-gray-300 dark:hover:text-primary-400 transition-colors'
 
   return (
     <FooterFrame year={currentYear}>
-      <div className="max-w-[76rem] mx-auto pt-14 pb-8 px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 md:grid-cols-[1fr_1fr_1fr_1.6fr] gap-8">
+      <div className="site-width border-t border-rule pt-10">
+        <div className="grid grid-cols-2 lg:grid-cols-[1fr_1.25fr_1.45fr_2fr] gap-y-8 gap-x-4">
           {/* Navigation */}
           <nav aria-label="Footer">
             <h3 className={headingClass}>Site</h3>
@@ -94,7 +94,7 @@ export default function Footer() {
           {/* Social Links */}
           <div>
             <h3 className={headingClass}>Follow</h3>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {SOCIAL_LINKS.map((link) => (
                 <a
                   key={link.name}
@@ -111,17 +111,13 @@ export default function Footer() {
           </div>
 
           {/* Newsletter */}
-          <div className="col-span-2 md:col-span-1">
+          <div className="col-span-2 lg:col-span-1">
             <h3 className={headingClass}>Newsletter</h3>
             <p className="text-[0.92rem] text-gray-700 dark:text-gray-300">
               Practical notes on AI tooling and engineering. No spam, unsubscribe any time.
             </p>
             <FooterNewsletterForm />
           </div>
-        </div>
-
-        <div className="mt-10 pt-5 border-t border-gray-300 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3 text-[0.8rem] text-gray-600 dark:text-gray-400">
-          <span>&copy; {currentYear} Tarek Alaaddin</span>
         </div>
       </div>
     </FooterFrame>

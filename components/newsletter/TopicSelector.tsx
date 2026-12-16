@@ -66,7 +66,7 @@ export default function TopicSelector({ selectedTopics, onChange, compact }: Top
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
         What topics interest you? (Select all that apply)
       </label>
@@ -74,28 +74,28 @@ export default function TopicSelector({ selectedTopics, onChange, compact }: Top
       {topics.map((topic) => (
         <label
           key={topic.id}
-          className={`flex items-start p-4 border rounded-md cursor-pointer transition-colors ${
+          className={`flex items-start py-3 border-b border-rule cursor-pointer transition-colors ${
             selectedTopics[topic.id]
-              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 dark:border-primary-400'
-              : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+              ? 'text-accent'
+              : 'text-copy hover:text-accent'
           }`}
         >
           <input
             type="checkbox"
             checked={selectedTopics[topic.id]}
             onChange={() => handleTopicChange(topic.id)}
-            className="mt-1 mr-4 w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+            className="mt-1 mr-4 w-5 h-5 text-accent rounded focus:ring-accent"
           />
           <div className="flex-1">
-            <div className="flex items-center mb-2">
+            <div className="flex items-center mb-1">
               <div className="text-primary-600 dark:text-primary-400 mr-2">
                 {topic.icon}
               </div>
-              <span className="font-semibold text-gray-900 dark:text-white">
+              <span className="font-semibold">
                 {topic.name}
               </span>
             </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
+            <p className="text-sm text-copy">
               {topic.description}
             </p>
           </div>

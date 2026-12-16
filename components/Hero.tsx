@@ -14,14 +14,14 @@ const PROFILE = {
 
 export default function Hero({ onAskAI }: HeroProps) {
   return (
-    <section className="px-4 sm:px-6 lg:px-8 pt-14 pb-12 md:pt-[4.5rem] md:pb-14 bg-white dark:bg-gray-900">
+    <section className="site-width page-intro">
       <div className="max-w-6xl mx-auto">
         <div className="eyebrow inline-flex items-center gap-2">
           <span className="inline-block h-[7px] w-[7px] rounded-full bg-green-500" />
           Resume · {PROFILE.status}
         </div>
 
-        <h1 className="mt-4 font-display font-bold tracking-[-0.035em] leading-[1.02] text-[2.5rem] sm:text-6xl lg:text-[4.25rem] text-gray-900 dark:text-white">
+        <h1 className="page-title mt-4">
           {PROFILE.name}
         </h1>
         <p className="mt-3.5 font-display font-semibold tracking-[-0.01em] text-xl sm:text-2xl text-gray-900 dark:text-white">

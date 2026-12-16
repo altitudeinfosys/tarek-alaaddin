@@ -10,13 +10,6 @@ import { Analytics } from '@vercel/analytics/react'
 import { PersonSchema, WebSiteSchema } from '@/components/JsonLd'
 import { SITE_URL, absoluteUrl } from '@/lib/site'
 
-// Self-host the same Latin families so builds do not depend on Google Fonts responses.
-const inter = localFont({ src: './fonts/inter.woff2', weight: '100 900' })
-const bricolage = localFont({
-  src: './fonts/bricolage-grotesque.woff2',
-  weight: '200 800',
-  variable: '--font-display',
-})
 const jetbrainsMono = localFont({
   src: './fonts/jetbrains-mono.woff2',
   weight: '100 800',
@@ -76,7 +69,7 @@ export default function RootLayout({
         <PersonSchema />
         <WebSiteSchema />
       </head>
-      <body className={`${inter.className} ${bricolage.variable} ${jetbrainsMono.variable}`}>
+      <body className={jetbrainsMono.variable}>
         <ThemeProvider>
           <div className="flex flex-col min-h-screen">
             <Header />

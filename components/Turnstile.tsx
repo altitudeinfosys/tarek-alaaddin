@@ -105,5 +105,5 @@ export default function Turnstile({ siteKey, onVerify, onError, onExpire, theme 
     }
   }, [siteKey, theme, handleVerify, handleError])
 
-  return <div ref={containerRef} className="mt-4" />
+  return <div ref={containerRef} className="mt-4 max-[347px]:flex max-[347px]:justify-center" />
 }

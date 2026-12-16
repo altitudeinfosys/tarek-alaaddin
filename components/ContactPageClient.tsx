@@ -99,14 +99,13 @@ export default function ContactPageClient() {
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900">
+    <div className="bg-paper">
       {/* Main Content */}
-      <div className="py-14 md:py-[4.5rem]">
-        <div className="max-w-[76rem] mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="site-width page-intro">
+        <div>
           {/* Page Header */}
-          <div className="mb-12">
-            <div className="eyebrow eyebrow-accent mb-3">Contact</div>
-            <h1 className="font-display font-bold tracking-[-0.035em] leading-[1.02] text-[2.5rem] sm:text-6xl text-gray-900 dark:text-white mb-4">
+          <div className="mb-8">
+            <h1 className="page-title mb-4">
               Get in touch
             </h1>
             <p className="text-[1.15rem] text-gray-700 dark:text-gray-300 max-w-2xl">
@@ -117,16 +116,16 @@ export default function ContactPageClient() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Contact Form */}
             <div className="lg:col-span-2 min-w-0">
-              <div className="panel p-4 sm:p-6 md:p-8">
-                <h3 className="font-display text-2xl font-bold tracking-[-0.02em] text-gray-900 dark:text-white mb-6">
+              <div className="border-t border-rule pt-6">
+                <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-gray-900 dark:text-white mb-6">
                   Send a message
-                </h3>
+                </h2>
                 <form onSubmit={handleSubmit} noValidate className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                       <label
                         htmlFor="name"
-                        className="eyebrow block mb-2"
+                        className="block text-sm font-medium mb-2"
                       >
                         Full Name
                       </label>
@@ -152,7 +151,7 @@ export default function ContactPageClient() {
                     <div>
                       <label
                         htmlFor="email"
-                        className="eyebrow block mb-2"
+                        className="block text-sm font-medium mb-2"
                       >
                         Email Address
                       </label>
@@ -180,7 +179,7 @@ export default function ContactPageClient() {
                   <div>
                     <label
                       htmlFor="subject"
-                      className="eyebrow block mb-2"
+                      className="block text-sm font-medium mb-2"
                     >
                       Subject
                     </label>
@@ -213,7 +212,7 @@ export default function ContactPageClient() {
                   <div>
                     <label
                       htmlFor="message"
-                      className="eyebrow block mb-2"
+                      className="block text-sm font-medium mb-2"
                     >
                       Message
                     </label>
@@ -327,11 +326,11 @@ export default function ContactPageClient() {
             </div>
 
             {/* Contact Info */}
-            <div className="lg:col-span-1 space-y-6 lg:order-first">
-              <div className="panel p-6">
-                <h3 className="font-display text-lg font-bold tracking-[-0.01em] text-gray-900 dark:text-white mb-5">
+            <div className="lg:col-span-1 space-y-6">
+              <div className="border-t border-rule pt-6">
+                <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-gray-900 dark:text-white mb-5">
                   Contact info
-                </h3>
+                </h2>
 
                 <div className="space-y-6">
                   {/* Location */}
@@ -374,8 +373,8 @@ export default function ContactPageClient() {
               </div>
 
               {/* Social Links Card */}
-              <div className="panel p-6">
-                <h3 className="font-display text-lg font-bold tracking-[-0.01em] text-gray-900 dark:text-white mb-2">Let&apos;s connect</h3>
+              <div className="border-t border-rule pt-6">
+                <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-gray-900 dark:text-white mb-2">Let&apos;s connect</h2>
                 <p className="text-[0.95rem] text-gray-700 dark:text-gray-300 mb-5">
                   Find me on LinkedIn, X, or check out my work on GitHub.
                 </p>

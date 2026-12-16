@@ -14,7 +14,6 @@ import rehypeSlug from 'rehype-slug'
 import rehypeAutolinkHeadings from 'rehype-autolink-headings'
 import Link from 'next/link'
 import { categoryLabel } from '@/lib/categories'
-import Badge from '@/components/ui/Badge'
 import { BlogPostingSchema, BreadcrumbSchema } from '@/components/JsonLd'
 import { absoluteUrl } from '@/lib/site'
 import { categoryGroup } from '@/lib/categories'
@@ -99,19 +98,11 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
     timeZone: 'UTC',
   })
 
-  const categoryColors = {
-    ai: 'info' as const,
-    productivity: 'success' as const,
-    development: 'default' as const,
-  }
-
-  const categoryVariant = categoryColors[post.category as keyof typeof categoryColors] || 'default'
-
   const relatedPosts = getRelatedPosts(post)
   const group = categoryGroup(post.category)
 
   return (
-    <div className="bg-white dark:bg-gray-900 min-h-screen">
+    <div className="bg-paper min-h-screen">
       <BlogPostingSchema
         title={post.title}
         description={post.description}
@@ -128,12 +119,12 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
           { name: post.title, path: `/blog/${params.slug}` },
         ]}
       />
-      <article className="max-w-4xl mx-auto py-12 md:py-16 px-4 sm:px-6 lg:px-8">
+      <article className="site-width max-w-[46rem] py-12 md:py-16">
         {/* Header */}
-        <header className="mb-12 pb-10 border-b border-gray-300 dark:border-gray-800">
+        <header className="mb-8 pb-8 border-b border-gray-300 dark:border-gray-800">
           <Link
             href="/blog"
-            className="inline-flex items-center font-mono text-xs uppercase tracking-[0.08em] text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 mb-8"
+            className="inline-flex items-center text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 mb-8"
           >
             <svg className="w-3.5 h-3.5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -142,19 +133,19 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
           </Link>
 
           <div className="flex flex-wrap items-center gap-3 mb-5">
-            <time className="font-mono text-[0.72rem] uppercase tracking-[0.08em] text-gray-600 dark:text-gray-400">
+            <time className="text-sm text-gray-600 dark:text-gray-400">
               {formattedDate}
             </time>
-            <Badge variant={categoryVariant}>
+            <Link href={`/blog/category/${group}`} className="text-link text-sm">
               {categoryLabel(post.category)}
-            </Badge>
+            </Link>
           </div>
 
-          <h1 className="font-display font-bold tracking-[-0.03em] leading-[1.05] text-4xl md:text-[3.25rem] text-gray-900 dark:text-white text-balance mb-6">
+          <h1 className="page-title mb-4">
             {post.title}
           </h1>
 
-          <p className="text-xl leading-relaxed text-gray-700 dark:text-gray-300">
+          <p className="text-lg leading-relaxed text-gray-700 dark:text-gray-300">
             {post.description}
           </p>
 
@@ -172,7 +163,7 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
         </header>
 
         {/* Content */}
-        <div className="prose prose-lg dark:prose-invert max-w-none prose-headings:font-display prose-headings:tracking-[-0.02em] [&_:is(h2,h3,h4)>a]:font-bold [&_:is(h2,h3,h4)>a]:text-inherit [&_:is(h2,h3,h4)>a]:no-underline hover:[&_:is(h2,h3,h4)>a]:underline">
+        <div className="prose md:prose-lg max-w-none prose-headings:font-display prose-headings:tracking-[-0.02em] [&_:is(h2,h3,h4)>a]:font-medium [&_:is(h2,h3,h4)>a]:text-inherit [&_:is(h2,h3,h4)>a]:no-underline hover:[&_:is(h2,h3,h4)>a]:underline">
           <MDXRemote
             source={post.content}
             components={components}
@@ -216,14 +207,14 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
           aria-labelledby="related-posts-heading"
           className="border-t border-gray-300 dark:border-gray-800"
         >
-          <div className="max-w-6xl mx-auto py-12 md:py-16 px-4 sm:px-6 lg:px-8">
+          <div className="site-width py-12 md:py-16">
             <div className="eyebrow eyebrow-accent mb-2.5">Keep reading</div>
             <h2 id="related-posts-heading" className="h-section mb-8">
               Related posts
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="divide-y divide-rule border-y border-rule">
               {relatedPosts.map((related) => (
-                <BlogCard key={related.slug} post={related} />
+                <BlogCard heading="h3" key={related.slug} post={related} />
               ))}
             </div>
           </div>

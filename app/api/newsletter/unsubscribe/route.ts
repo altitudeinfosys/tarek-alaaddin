@@ -46,19 +46,23 @@ export async function GET(request: NextRequest) {
 }
 
 function renderHtml(title: string, message: string, success: boolean) {
-  const accent = success ? '#00d2ff' : '#f87171'
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
+<script>try{if(localStorage.getItem('theme-choice')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <style>
-  body { margin:0; background:#0a0a0a; color:#e5e5e5; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
-  .card { background:#111; border:1px solid #222; border-radius:8px; padding:40px; max-width:480px; text-align:center; }
-  h1 { margin:0 0 12px; font-size:22px; color:${accent}; }
-  p { margin:0 0 24px; color:#a3a3a3; line-height:1.6; }
-  a { color:${accent}; text-decoration:none; font-weight:600; }
+  @font-face { font-family:Archivo; src:url(/fonts/archivo-var.woff2) format('woff2'); font-display:swap }
+  @font-face { font-family:Newsreader; src:url(/fonts/newsreader-var.woff2) format('woff2'); font-display:swap }
+  :root { --paper:#faf9f5; --text:#272723; --accent:#984429; --error:#9f2929 }
+  .dark { --paper:#1d1e1c; --text:#f5f0e5; --accent:#efab7c; --error:#fda4a4 }
+  body { margin:0; background:var(--paper); color:var(--text); font:17px/1.6 Archivo,system-ui,sans-serif }
+  .card { margin:16vh auto; padding:24px; max-width:30rem }
+  h1 { margin:0; font:480 2.25rem/1.15 Newsreader,Georgia,serif; letter-spacing:-.035em; color:${success ? 'var(--text)' : 'var(--error)'} }
+  p { margin:16px 0 24px }
+  a { color:var(--accent); text-underline-offset:4px }
 </style>
 </head>
 <body>

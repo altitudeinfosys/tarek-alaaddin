@@ -11,17 +11,10 @@ export default function FooterFrame({ children, year }: { children: ReactNode; y
   const pathname = usePathname()
   const { theme, toggleTheme } = useTheme()
 
-  if (pathname !== '/') {
-    return (
-      <footer className="bg-white dark:bg-gray-900 border-t border-gray-300 dark:border-gray-800">
-        {children}
-      </footer>
-    )
-  }
-
   return (
     <footer className={s.paper}>
-      <div className={`${s.wrap} ${s.footer}`}>
+      {pathname !== '/' && children}
+      <div className={`site-width ${s.footer}`}>
         <span>© {year} Tarek Alaaddin</span>
         <button type="button" onClick={toggleTheme} aria-pressed={theme === 'dark'}>Dark mode</button>
         <TrackedLink href="/contact" event="contact_click_cta">Contact <Arrow /></TrackedLink>

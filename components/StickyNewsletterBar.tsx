@@ -103,14 +103,14 @@ export default function StickyNewsletterBar() {
     <div
       role="region"
       aria-label="Subscribe to the newsletter"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-300 dark:border-gray-800 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm shadow-[0_-4px_12px_rgba(0,0,0,0.08)]"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-paper"
     >
       {/*
         Phones: text and close button share the first row, the form takes its own
         full-width row below (form is `order-last w-full`). From `sm` up it is one
         row again in DOM order: text, form, close.
       */}
-      <div className="max-w-5xl mx-auto px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="site-width pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center gap-x-3 gap-y-2">
         {status === 'success' ? (
           <p className="flex-1 text-sm font-medium text-green-700 dark:text-green-400">
             You&apos;re in — check your inbox for a welcome note.
@@ -141,7 +141,7 @@ export default function StickyNewsletterBar() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-label="Email address"
-                className="px-3 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-base sm:text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 flex-1 min-w-0 py-2 sm:py-1.5 sm:flex-none sm:w-56"
+                className="field flex-1 min-w-0 py-2 sm:py-1.5 sm:flex-none sm:w-56"
               />
               <button
                 type="submit"

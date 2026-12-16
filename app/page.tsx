@@ -6,7 +6,7 @@ import s from '@/components/home/Home.module.css'
 export default function Home() {
   return (
     <div className={s.paper}>
-      <div className={s.wrap}>
+      <div className="site-width">
         <LandingHero />
         <BlogPostsSection />
         <AppsGrid />

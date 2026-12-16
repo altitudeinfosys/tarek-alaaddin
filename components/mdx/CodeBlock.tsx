@@ -28,7 +28,7 @@ export default function CodeBlock({ children, language, filename }: CodeBlockPro
             </span>
           )}
           {language && !filename && (
-            <span className="text-xs font-semibold text-gray-500 dark:text-gray-500 uppercase">
+            <span className="text-xs font-semibold text-muted uppercase">
               {language}
             </span>
           )}

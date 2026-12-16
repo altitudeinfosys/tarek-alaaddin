@@ -15,27 +15,27 @@ export const metadata: Metadata = {
 
 export default function ThankYouPage() {
   return (
-    <div className="bg-white dark:bg-gray-900 min-h-screen flex items-center justify-center">
-      <div className="max-w-2xl mx-auto py-16 px-4 sm:px-6 lg:px-8 text-center">
+    <div className="bg-paper site-width">
+      <div className="max-w-2xl mx-auto page-intro text-center">
         {/* Success Icon */}
         <div className="flex justify-center mb-8">
-          <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
-            <svg className="w-12 h-12 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-14 h-14 rounded-lg flex items-center justify-center">
+            <svg className="w-12 h-12 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
         </div>
 
         {/* Thank You Message */}
-        <h1 className="font-display font-bold tracking-[-0.035em] leading-[1.05] text-4xl md:text-[3.25rem] text-gray-900 dark:text-white text-balance mb-6">
-          You're In! 🎉
+        <h1 className="page-title mb-4">
+          You&apos;re In! 🎉
         </h1>
 
         <p className="text-xl text-gray-600 dark:text-gray-300 mb-8">
           Thanks for subscribing to my newsletter!
         </p>
 
-        <div className="panel p-6 mb-12">
+        <div className="border-y border-rule py-7 mb-10">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
             What Happens Next?
           </h2>
@@ -70,7 +70,7 @@ export default function ThankYouPage() {
         {/* CTAs */}
         <div className="space-y-4">
           <p className="text-gray-600 dark:text-gray-400 mb-4">
-            While you're here, check out what else I'm working on:
+            While you&apos;re here, check out what else I&apos;m working on:
           </p>
 
           <div className="flex flex-col sm:flex-row justify-center gap-4">

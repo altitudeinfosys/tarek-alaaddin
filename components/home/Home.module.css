@@ -1,53 +1,7 @@
-@font-face {
-  font-family: Archivo;
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  src: url(/fonts/archivo-var.woff2) format('woff2');
-  font-display: swap;
-}
-
-@font-face {
-  font-family: Newsreader;
-  font-weight: 200 800;
-  src: url(/fonts/newsreader-var.woff2) format('woff2');
-  font-display: swap;
-}
-
 .paper {
-  --paper: #faf9f5;
-  --text: #272723;
-  --body: #4e4e47;
-  --soft: #696963;
-  --line: #dcdcd3;
-  --accent: #984429;
-  --hover: #78341f;
-  --field: #fffefa;
-  --edge: #908f86;
-  --serif: Newsreader, Georgia, serif;
-  font: 16px/1.5 Archivo, system-ui, sans-serif;
+  display: flow-root;
   color: var(--text);
   background: var(--paper);
-  color-scheme: light;
-  display: flow-root;
-  -webkit-font-smoothing: auto;
-}
-
-:global(.dark) .paper {
-  --paper: #1d1e1c;
-  --text: #f5f0e5;
-  --body: #ded9d0;
-  --soft: #c2bfb6;
-  --line: #52524b;
-  --accent: #efab7c;
-  --hover: #ffbf96;
-  --field: #292a27;
-  --edge: #93938a;
-  color-scheme: dark;
-}
-
-.paper :focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 4px;
 }
 
 .skip:not(:focus) {
@@ -139,12 +93,6 @@
   text-underline-offset: 4px;
 }
 
-.wrap {
-  max-width: 820px;
-  width: calc(100% - 96px);
-  margin-inline: auto;
-}
-
 .header,
 .header nav,
 .heading,
@@ -180,6 +128,12 @@
   color: var(--text);
   font-size: .97rem;
   font-weight: 490;
+}
+
+.header nav [aria-current] {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 6px;
 }
 
 .header nav a,
@@ -421,10 +375,6 @@
 }
 
 @media (max-width: 850px) {
-  .wrap {
-    width: calc(100% - 72px);
-  }
-
   .intro {
     margin-top: 70px;
     gap: 12px 40px;
@@ -445,11 +395,6 @@
 }
 
 @media (max-width: 680px) {
-  .wrap {
-    width: calc(100% - 48px);
-    max-width: 520px;
-  }
-
   .header {
     padding-top: 16px;
   }
@@ -596,10 +541,6 @@
 }
 
 @media (max-width: 366px) {
-  .wrap {
-    width: calc(100% - 36px);
-  }
-
   .header nav {
     font-size: .855rem;
     gap: 12px;
@@ -621,5 +562,33 @@
 @media (forced-colors: active) {
   .fields button {
     border: 1px solid ButtonText;
+  }
+}
+
+.directory button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 44px;
+  color: var(--body);
+}
+
+.directory button:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 560px) {
+  .header nav.directory {
+    font-size: clamp(.78rem, 3.5vw, .9rem);
+    gap: clamp(6px, 2.25vw, 16px);
+  }
+}
+
+@media (max-width: 359px) {
+  .directory button { width: 24px; }
+
+  .header nav.directory {
+    gap: 6px;
+    font-size: .75rem;
   }
 }

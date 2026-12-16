@@ -99,7 +99,7 @@ function ChannelHeading({ id, eyebrow, heading, body, url }: ChannelHeadingProps
         </h2>
         <p className="mt-3 text-gray-700 dark:text-gray-300">{body}</p>
       </div>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="btn-flat btn-flat-ghost">
+      <a href={url} target="_blank" rel="noopener noreferrer" className="text-link">
         Open on YouTube
       </a>
     </div>
@@ -126,7 +126,7 @@ export default async function VideosPage() {
   ]
 
   return (
-    <div className="bg-white dark:bg-gray-900">
+    <div className="bg-paper">
       {everyVideo.length > 0 && (
         <JsonLd
           data={{
@@ -141,20 +141,20 @@ export default async function VideosPage() {
         />
       )}
 
-      <section className="pt-14 md:pt-[4.5rem] pb-12 px-4 sm:px-6 lg:px-8 max-w-[76rem] mx-auto">
+      <section className="site-width page-intro">
         <div className="eyebrow eyebrow-accent mb-3">Videos</div>
-        <h1 className="font-display font-bold tracking-[-0.035em] leading-[1.02] text-[2.5rem] sm:text-6xl text-gray-900 dark:text-white mb-4">
+        <h1 className="page-title mb-4">
           Watch and learn
         </h1>
         <p className="text-[1.15rem] text-gray-700 dark:text-gray-300 max-w-3xl mb-8">
           Two channels: hands-on AI tools and workflows, plus short talks on habits, money, and
           mindset.
         </p>
-        <div className="flex flex-wrap gap-2">
-          <a href="#ai" className="btn-flat btn-flat-ghost">
+        <div className="flex flex-wrap gap-6">
+          <a href="#ai" className="text-link">
             AI
           </a>
-          <a href="#self-development" className="btn-flat btn-flat-ghost">
+          <a href="#self-development" className="text-link">
             Self-development
           </a>
         </div>
@@ -202,7 +202,7 @@ export default async function VideosPage() {
       <section
         id="self-development"
         aria-labelledby="self-development-heading"
-        className="band band-grey scroll-mt-16"
+        className="band scroll-mt-16"
       >
         <div className="max-w-[76rem] mx-auto">
           <ChannelHeading
@@ -231,7 +231,7 @@ export default async function VideosPage() {
         </div>
       </section>
 
-      <section className="px-4 sm:px-6 lg:px-8 pb-16 max-w-[76rem] mx-auto">
+      <section className="site-width pb-16">
         <EndOfPostNewsletterCard
           source="videos"
           heading="Get new posts in your inbox."

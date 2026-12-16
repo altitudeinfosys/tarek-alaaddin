@@ -1,22 +1,13 @@
 import Link from 'next/link'
 import { BlogPostMeta } from '@/types/blog'
-import Badge from '@/components/ui/Badge'
 import { categoryLabel } from '@/lib/categories'
 
 interface BlogCardProps {
   post: BlogPostMeta
+  heading?: 'h2' | 'h3'
 }
 
-export default function BlogCard({ post }: BlogCardProps) {
-  // Frontmatter categories aren't limited to the three in the type; anything
-  // else falls through to the default badge.
-  const categoryColors: Record<string, 'info' | 'success' | 'default'> = {
-    ai: 'info',
-    'ai-tools': 'info',
-    productivity: 'success',
-    development: 'default',
-  }
-
+export default function BlogCard({ post, heading: Heading = 'h2' }: BlogCardProps) {
   const formattedDate = new Date(post.date).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
@@ -25,42 +16,18 @@ export default function BlogCard({ post }: BlogCardProps) {
   })
 
   return (
-    <Link href={`/blog/${post.slug}`} className="group block">
-      <article className="panel h-full flex flex-col gap-3 p-6 transition-colors group-hover:border-primary-600 dark:group-hover:border-primary-400">
-        {/* Date & Category */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <time className="font-mono text-[0.69rem] uppercase tracking-[0.08em] text-gray-600 dark:text-gray-400">
-            {formattedDate}
-          </time>
-          <Badge variant={categoryColors[String(post.category).toLowerCase()] ?? 'default'}>
-            {categoryLabel(post.category)}
-          </Badge>
-        </div>
-
-        {/* Title */}
-        <h3 className="font-display text-xl font-bold leading-snug tracking-[-0.015em] text-gray-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
+    <Link href={`/blog/${post.slug}`} className="group block py-6">
+      <article className="grid gap-2 md:grid-cols-[1fr_8rem] md:gap-x-8">
+        <time dateTime={post.date} className="text-sm tabular-nums text-muted md:col-start-2 md:row-start-1 md:text-right md:pt-1">
+          {formattedDate}
+        </time>
+        <Heading className="font-display text-2xl font-medium leading-tight tracking-tight group-hover:text-accent">
           {post.title}
-        </h3>
-
-        {/* Description */}
-        <p className="text-[0.95rem] leading-relaxed text-gray-700 dark:text-gray-300 line-clamp-3">
-          {post.description}
-        </p>
-
-        {/* Tags */}
-        {post.tags && post.tags.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5">
-            {post.tags.slice(0, 3).map((tag) => (
-              <li key={tag} className="chip">
-                #{tag}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {/* Read More */}
-        <div className="mt-auto pt-1 font-mono text-xs text-primary-700 dark:text-primary-400">
-          Read the article <span aria-hidden="true">→</span>
+        </Heading>
+        <p className="text-copy leading-relaxed md:col-start-1">{post.description}</p>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted md:col-start-1">
+          <span className="text-accent">{categoryLabel(post.category)}</span>
+          {post.tags?.slice(0, 3).map(tag => <span key={tag}>#{tag}</span>)}
         </div>
       </article>
     </Link>
