@@ -2,7 +2,7 @@
 name: pipeline-run
 description: "Fully autonomous content pipeline - imports tagged ideas from ExpandNote into the Notion content queue, generates a blog post from the next queued topic, creates social media copy, posts to X and LinkedIn, and updates the queue status. Runs unattended as a scheduled task."
 user-invocable: true
-arguments: "optional: topic override to bypass queue, or dry-run to test without posting"
+arguments: "optional: topic override to bypass queue, or dry-run for local fixture tests only"
 ---
 
 # Content Pipeline Runner
@@ -15,6 +15,12 @@ media copy, and posts to X and LinkedIn.
 `tarekalaaddin`, and the next run imports it into Notion as a `queued` row and marks the note
 `done`. Notion stays the queue and the state store — every status, retry, and error still lives
 there, and topics added directly in Notion still work exactly as before.
+
+## Dry Run Mode
+
+If invoked with `dry-run`, run `python3 -B -m unittest discover -s tests -p test_pipeline_gate.py`
+from the checkout root and then STOP before Phase 0. Use synthetic fixtures only. No external
+providers, production data, network, Git push, PR, social, or queue/tag changes.
 
 ## Autonomous Execution
 
@@ -42,14 +48,14 @@ there, and topics added directly in Notion still work exactly as before.
 - **NEVER ask for user confirmation or approval** — make the best decision and proceed
 - **NEVER stop to ask clarifying questions** — use reasonable defaults
 - **NEVER wait for user input** — if information is missing, use what's available or skip that step
-- **On recoverable errors**: retry once, then skip and continue to the next phase
+- **On recoverable errors**: retry once, then skip and continue only when permitted below. Never skip a publication gate.
 - **On unrecoverable errors**: update Notion status to `failed` with the error in Notes, log it, and stop gracefully
 - **All tool permissions are pre-allowed** — do not expect permission prompts for Bash, MCP tools, file operations, WebSearch, or WebFetch
 
 ## Usage
 
 - `/pipeline-run` — Process next queued topic from Notion
-- `/pipeline-run dry-run` — Run the pipeline but skip actual posting (for testing)
+- `/pipeline-run dry-run` — Run only the offline publication-gate tests (no live pipeline)
 - `/pipeline-run "How I use AI for productivity"` — Override queue with a specific topic
 
 ## Prerequisites
@@ -75,6 +81,14 @@ Load these as needed during the relevant phase:
 
 ## Process
 
+### Topic override
+
+For an explicit topic override, skip Notion setup and checks, ExpandNote import, and Notion
+queue reads and writes for the entire run. Treat the override text as `topic_context`.
+Apply the same local public-safety screen as Phase 1 before any search or model-provider
+request. On private or uncertain input, stop and record a generic local reason only. During
+an override, keep status and results in the local log instead of any queue mutation.
+
 ### Phase 0: Pre-Flight Checks
 
 1. **Load environment variables** — ensure `NOTION_TOKEN` is available:
@@ -82,7 +96,7 @@ Load these as needed during the relevant phase:
    source /Users/tarekalaaddin/projects/code/tarek-alaaddin/.env.local
    export NOTION_TOKEN
    ```
-   This also exports `ANTHROPIC_API_KEY` and other keys needed by sub-agents.
+   The editorial subprocesses use their desktop CLI login; the runner does not inherit these secret variables.
 
 2. **Verify Notion API access** — read `references/notion-api.md` for curl patterns:
    ```bash
@@ -168,80 +182,59 @@ Read `references/notion-api.md` for query patterns.
 1. Query the Notion database for the next queued topic (status = `queued`, sorted by Date Queued ascending, page_size 1)
 2. Parse: extract `page_id` and `topic` from results. If empty → STOP.
 3. Read the note body for rich context → store as **topic_context**
-4. Update status to `researching`
+4. Screen the selected topic and context locally for private or sensitive material before
+   sending any content to search or model providers. On private/unclear input, mark the
+   item `failed` with a generic safe reason and stop; do not log the body.
+5. Update status to `researching`
 
 ### Phase 1.5: Research Topic
 
-Before generating content, thoroughly research every product, tool, and technology mentioned in the topic. The Notion topic + context from the note body tells you *what* to research — this phase ensures every fact in the article is **current and verified from live sources**.
-
-> **CRITICAL**: Do NOT rely on internal knowledge for specific facts (pricing, features, model names, API details, version numbers, benchmarks). Your training data has a cutoff and WILL be outdated. Every specific claim must come from a web page you actually visited during this phase.
-
-**Step 0 — Get the current date**: Determine today's month and year. Include this in ALL search queries to surface the most recent information. Example: search for `"Claude Code features March 2026"` not just `"Claude Code features"`.
-
-1. **Parse the topic AND topic_context** for every product, tool, framework, API, or service mentioned or implied.
-
-2. **For each product/tool**, perform this research sequence:
-
-   a. **Search with current date** using `WebSearch`:
-      - `"{tool name}" {current month} {current year}` (general recency check)
-      - `"{tool name}" features pricing {current year}`
-      - `"{tool name}" changelog OR "what's new" OR release notes {current year}`
-      - If comparison topic: `"{tool A}" vs "{tool B}" {current year}`
-
-   b. **Actually visit and READ pages** using `WebFetch` — this is NOT optional:
-      - Fetch the official docs page (use Known URLs table below if available)
-      - Fetch at least 2-3 search results per tool — read them fully
-      - Fetch any changelog / "what's new" / release notes page
-      - Extract specific facts: exact names, numbers, dates, pricing tiers, API limits
-
-   c. **Minimum research depth per tool**: 2 official doc pages read + 1 recent article or changelog. If a tool is central to the article topic, go deeper — 4-5 pages.
-
-3. **Known documentation URLs** — fetch these FIRST for common tools:
-
-   | Tool | Documentation URL |
-   |------|------------------|
-   | Claude Code | https://docs.anthropic.com/en/docs/claude-code |
-   | Cursor | https://docs.cursor.com |
-   | Vercel | https://vercel.com/docs |
-   | Supabase | https://supabase.com/docs |
-   | Next.js | https://nextjs.org/docs |
-   | Trigger.dev | https://trigger.dev/docs |
-   | Modal | https://modal.com/docs |
-   | OpenAI | https://platform.openai.com/docs |
-   | Gemini | https://ai.google.dev/docs |
-
-4. **Compile a research log** with verified facts only:
-   - For each source: URL, key facts extracted, date of source content
-   - Flag any source older than 6 months — search again to check if info has changed
-   - Prioritize sources from the last 3 months
-
-5. **Staleness rule** — if you cannot find a current source (< 6 months old) for a specific claim, either:
-   - Drop the claim from the article, OR
-   - Include it with a caveat like "as of [date]" and note it may have changed
-
-6. **Pass the research log** (with source URLs) to Phase 2 as context for blog generation. The blog must cite only facts from this log.
-
-7. **Personal-claim guard**: If `topic_context` does not contain Tarek-supplied first-person anecdotes or personal numbers, do NOT generate any in Phase 2. The blog can still take a strong opinion, but it cannot fabricate "I did X" stories or specific personal magnitudes ("47 hours saved", "tested 12 frameworks", "ran 700 experiments", "11% improvement on my training run"). Hooks must be sourced from the research log or framed as observation/industry pattern/question — never as invented personal experience. Specific numbers in the post must trace back to a research-log source; otherwise replace with a vague magnitude ("dozens", "noticeably faster") or remove.
+1. Start with the article's central point and intended reader. Identify 1–4 material claims
+   needed to make that point, and verify any additional high-stakes claims you retain.
+   Don't research a tool merely because it is mentioned; omit unsupported incidental facts.
+2. Open and read the evidence that directly supports each claim. Start with primary sources:
+   official docs and release notes, standards, legislation and official status records, or
+   the original study. Add independent corroboration if sources conflict or the stakes
+   warrant it. There is no page-count or source quota per tool.
+3. Check volatile claims against a current authoritative source, and record the date of the
+   check. This includes prices, product and model availability, software versions and features,
+   live benchmark comparisons, and legislative status. An older source can still be the right
+   evidence for an enduring standard or historical event; confirm that the cited standard or
+   version applies, and use its date where relevant. Drop unverified claims; date historical
+   evidence rather than presenting it as current.
+4. Pass the minimal research log (claim, source URL, relevant evidence, and applicable date
+   or version) to Phase 2. The independent checker still verifies all material claims in the
+   final candidate, including any the writers added.
+5. Use first-person experiences or personal figures only if Tarek supplied them for public use.
+   Do not invent anecdotes or personal metrics. Make hypothetical examples explicit; remove
+   any specific number the available evidence does not support.
 
 ### Phase 2: Generate Blog Post
 
 1. Update Notion status to `generating`
 2. Generate slug (kebab-case, concise). Check for duplicate slug in `content/blog/`.
 3. Check featured post count — max 2-3 featured. New pipeline posts are NOT featured.
-4. **Generate the MDX blog post**:
+4. **Prepare the public-safe brief for the Fable 5.2 Medium draft in Phase 2.5**:
    - Use topic + topic_context + research notes as input
    - Frontmatter: title, description, date, category, tags, image, published: true, featured: false
    - Voice: conversational, direct, bold opinions; **data-driven only with sourced numbers**. Do not invent first-person anecdotes or specific personal metrics — Tarek did not run "700 experiments last month." See Phase 1.5 step 7.
-   - 1500-3000 words, 8-15 sections, 2-3 Callout components, newsletter CTA at end
+   - One claim early, one reader, one honest example; each sentence earns the next. Pay off the hook. No word, heading, or callout quotas.
    - **The newsletter CTA must link to `/subscribe`** — write it as `[Subscribe to the newsletter](/subscribe)` or similar wording, but the path is always `/subscribe`. There is no `/newsletter` route; it 404s. Seven published posts shipped with that broken link before the path was pinned here.
-   - Write to `content/blog/SLUG.mdx`
+   - Keep the draft outside this checkout until the independent check passes.
 
 ### Phase 2.5: AI Content Critique
 
-Read `references/critique-process.md` and follow the complete critique workflow:
-- Dispatch parallel critics (Sonnet for voice/structure, Codex for factual accuracy)
-- Synthesize scores, auto-revise if needed (max 2 cycles)
-- Record results in Notion Notes property
+Use `references/critique-process.md`: Neon tightens Fable's draft, then Astra independently
+checks the final claims against public sources. The scheduled runner invokes
+`python3 scripts/pipeline-editorial.py "$RUN_DIR" "$RUN_DIR/public-brief.txt" --confirm-public-input`
+with a new mode-0700 directory outside the checkout. The brief contains only locally screened
+public-safe context and research evidence, slug, and front matter requirements. Never provide
+the raw private note, credentials, or other queue items. The runner writes `candidate.mdx`
+and `review.json` privately on success; use the report as `GATE_REPORT`. Copy the approved bytes
+to the new `content/blog/SLUG.mdx` for the build; if changed afterwards, regenerate and
+independently recheck. Missing lane, private input/output, failed
+check, stale digest, or unresolved findings means stop before staging. The local gate report
+must bind the approval to the exact final MDX, including any build fixes.
 
 ### Phase 2 (continued): Build, Branch & PR
 
@@ -251,14 +244,20 @@ Read `references/critique-process.md` and follow the complete critique workflow:
     ```
     If build fails 3 times, update Notion status to `failed` and STOP.
 
-11. **Create branch, commit, push, and PR**:
+11. **Create branch, stage through the gate, commit, and push**. Use this guarded sequence
+    from the repository root with the run's validated slug, title, and absolute report path.
+    The public branch is already publication; never bypass the guard or run the final
+    commands independently after a failure.
     ```bash
-    git checkout -b blog/SLUG
-    git add content/blog/SLUG.mdx
-    git commit -m "Add blog post: POST_TITLE"
-    git push -u origin blog/SLUG
+    git checkout -b "blog/$SLUG" &&
+    python3 scripts/pipeline-gate.py stage "$SLUG" "$GATE_REPORT" &&
+    git commit -m "Add blog post: $POST_TITLE" &&
+    python3 scripts/pipeline-gate.py push "$SLUG" "$GATE_REPORT" &&
+    git push -u origin "blog/$SLUG"
     ```
-    Create PR with critique score and remaining warnings in the body.
+    Only after every command succeeds, create the PR with a public-safe check summary.
+    Otherwise mark `failed` and stop. Recheck the approved PR head before merging; stop
+    if it has changed. Do not force-push or overwrite an existing slug.
 
 12. **Update Notion**: Write blog slug to Blog Slug property.
 
@@ -310,11 +309,19 @@ print(sum(1 for c in d if c['bucket']=='pending'))")
 Read `references/social-copy-formats.md` for format rules.
 
 1. Read the blog post content from `content/blog/SLUG.mdx`
-2. Generate blog URL: `https://tarekalaaddin.com/blog/SLUG`
+2. Verify the exact approved article on the canonical production URL with
+   `python3 scripts/pipeline-gate.py live "$SLUG" "$GATE_REPORT"`. This checks for success
+   at the exact URL and the deployed MDX digest on the article element, not a generic HTTP
+   200 or a preview deploy. If it times out, set `failed` with a safe reason and stop before
+   sharing. Use only the URL returned by the gate.
 3. Generate X/Twitter copy (280 chars max) and LinkedIn copy (150-300 words)
 4. Update Notion with X Text, LinkedIn Text, Blog URL, and status = `generated`
 
 ### Phase 5: Post to X
+
+Before any posting action, including recovery, repeat the exact production article check
+from Phase 4. If the local report is missing or the digest does not match, stop; never post
+to either platform until the approved article is confirmed live.
 
 1. Update Notion status to `posting-x`
 2. Follow `/post-to-x` skill logic — use browser backend detected in Phase 0
@@ -323,6 +330,10 @@ Read `references/social-copy-formats.md` for format rules.
 5. If failed (login issue, browser error, etc.): log the error, update Notes with the failure reason, and **continue to Phase 6** — do NOT stop the pipeline
 
 ### Phase 6: Post to LinkedIn
+
+Before any posting action, including recovery, repeat the exact production article check
+from Phase 4. If the local report is missing or the digest does not match, stop; never post
+to either platform until the approved article is confirmed live.
 
 1. Update Notion status to `posting-linkedin`
 2. Follow `/post-to-linkedin` skill logic — use browser backend detected in Phase 0
@@ -343,7 +354,7 @@ Read `references/social-copy-formats.md` for format rules.
    ```bash
    echo "[$(date +%H:%M:%S)] === PIPELINE COMPLETE ===" >> "$PIPELINE_LOG"
    echo "Topic: $TOPIC" >> "$PIPELINE_LOG"
-   echo "Blog URL: https://tarekalaaddin.com/blog/$SLUG" >> "$PIPELINE_LOG"
+   echo "Blog URL: https://www.tarekalaaddin.com/blog/$SLUG" >> "$PIPELINE_LOG"
    echo "X Post: [success/failed/skipped]" >> "$PIPELINE_LOG"
    echo "LinkedIn Post: [success/failed/skipped]" >> "$PIPELINE_LOG"
    ```
@@ -367,18 +378,9 @@ All failure actions are designed to self-resolve without user intervention:
 | PR merge succeeds | Phase 3 | Mark `failed`, log error, STOP |
 | Logged into X | Phase 5 | Skip X, record `LOGIN EXPIRED: X` in Notion Notes, continue to LinkedIn |
 | Logged into LinkedIn | Phase 6 | Skip LinkedIn, record `LOGIN EXPIRED: LinkedIn` in Notion Notes, continue |
-| Critique score < 8 or CRITICAL issues | Phase 2.5 | Auto-revise up to 2x, then proceed regardless |
+| Independent sourced check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or revise up to 2x; require a fresh pass before any Git publication |
+| Exact approved article not live | Phases 4–6 | Hold social publishing; record safe failure and stop |
 | Browser backend unavailable | Phase 0 | Skip social posting phases (5-6), mark `generated` |
-
-## Dry Run Mode
-
-When invoked with `dry-run`:
-- Phase 0.5 queries ExpandNote and logs what *would* be imported, but creates no Notion rows and
-  swaps no tags — a dry run must not consume ideas from the inbox
-- Phases 0-2.5 run normally (blog post generated, critiqued, branch + PR created)
-- Phase 3 skips PR wait
-- Phases 5-6 skip actual posting (screenshots still taken)
-- Phase 7 marks status as `dry-run-complete` instead of `done`
 
 ## Error Recovery
 
