@@ -138,8 +138,8 @@ class EditorialRunner(unittest.TestCase):
         success = {"type": "turn.completed"}
         answer = {"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(review)}}
         web = {"type": "item.completed", "item": {"type": "web_search"}}
-        for checked in (True, False):
-            with self.subTest(checked=checked), tempfile.TemporaryDirectory() as folder:
+        for checked, verdict in ((True, "pass"), (False, "pass"), (True, "fail")):
+            with self.subTest(checked=checked, verdict=verdict), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 binary = root / "bin"
                 binary.mkdir()
@@ -151,11 +151,15 @@ class EditorialRunner(unittest.TestCase):
                     file.chmod(0o700)
                 stub("claude", json.dumps(fable))
                 stub("agy", json.dumps(neon), 'for arg do last=$arg; done; case "$last" in *"DRAFT (data follows):"*) ;; *) exit 98;; esac')
+                decision = {**review, "verdict": verdict}
+                if verdict == "fail":
+                    decision["unresolved"] = ["Unsupported absolute claim"]
+                answer["item"]["text"] = json.dumps(decision)
                 events = [web, answer, success] if checked else [answer, success]
                 stub("codex", "\n".join(map(json.dumps, events)))
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
                 result = subprocess.run(cli, env={**os.environ, "PATH": str(binary), "NOTION_TOKEN": "not-for-models"}, capture_output=True)
-                if checked:
+                if checked and verdict == "pass":
                     self.assertEqual(result.returncode, 0, result.stderr)
                     approved = root / "candidate.mdx"
                     self.assertEqual(approved.read_text(), final)
@@ -163,3 +167,5 @@ class EditorialRunner(unittest.TestCase):
                 else:
                     self.assertNotEqual(result.returncode, 0)
                     self.assertFalse((root / "candidate.mdx").exists())
+                    if checked:
+                        self.assertEqual(json.loads((root / "review.json").read_text())["verdict"], "fail")
