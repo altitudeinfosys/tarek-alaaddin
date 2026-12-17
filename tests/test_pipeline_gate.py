@@ -141,7 +141,9 @@ class EditorialRunner(unittest.TestCase):
         for checked, verdict in ((True, "pass"), (False, "pass"), (True, "fail"),
                                  (True, "repair"), (True, "still-fails"), (True, "private"),
                                  (True, "no-attestation"), (True, "core-changed"),
-                                 (True, "reframe"), (True, "unverified-reframe")):
+                                 (True, "reframe"), (True, "unverified-reframe"), (True, "bad-attestation"),
+                                 (True, "missing-scope"), (True, "empty-fail"),
+                                 (True, "blank-issue"), (True, "conflicting-pass")):
             with self.subTest(checked=checked, verdict=verdict), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 binary = root / "bin"
@@ -161,8 +163,14 @@ class EditorialRunner(unittest.TestCase):
                      + '; exit 0;; *"DRAFT (data follows):"*) ;; *) exit 98;; esac')
                 decision = {**review, "verdict": "pass" if verdict == "pass" else "fail"}
                 if verdict != "pass":
-                    decision["unresolved"] = ["Unsupported absolute claim"]
-                if verdict in {"repair", "still-fails", "private", "no-attestation", "core-changed"}:
+                    decision.update(unresolved=["Unsupported absolute claim"], repair_scope="none")
+                if verdict == "missing-scope":
+                    del decision["repair_scope"]
+                if verdict == "empty-fail":
+                    decision["unresolved"] = []
+                if verdict == "blank-issue":
+                    decision["unresolved"] = [" "]
+                if verdict in {"repair", "still-fails", "private", "no-attestation", "core-changed", "bad-attestation", "conflicting-pass"}:
                     decision["repair_scope"] = "side_claims_only"
                 if verdict in {"reframe", "unverified-reframe"}:
                     decision["repair_scope"] = "verified_reframe"
@@ -175,24 +183,31 @@ class EditorialRunner(unittest.TestCase):
                     final_review["same_core_claim"] = verdict != "core-changed"
                 if verdict in {"reframe", "unverified-reframe"}:
                     final_review["verified_reframe"] = verdict == "reframe"
+                if verdict in {"core-changed", "unverified-reframe", "still-fails"}:
+                    final_review.update(verdict="fail", unresolved=["Supported angle not retained"],
+                                        repair_scope="none")
+                if verdict == "bad-attestation":
+                    final_review["same_core_claim"] = "true"
+                if verdict == "conflicting-pass":
+                    final_review["same_core_claim"] = False
                 pass_event = {**answer, "item": {**answer["item"], "text": json.dumps(final_review)}}
                 repaired_stdout = "\n".join(map(json.dumps, [web, pass_event, success]))
                 stub("codex", "\n".join(map(json.dumps, events)),
                      ('if [ -f repair-marker ]; then seen=; while IFS= read -r line; do '
                       'case "$line" in *"ORIGINAL PUBLIC CANDIDATE"*) seen=yes;; esac; done; '
                       '[ "$seen" = yes ] || exit 96; printf "%s" ') + shlex.quote(repaired_stdout)
-                     + '; exit 0; fi' if verdict in {"repair", "no-attestation", "core-changed", "reframe", "unverified-reframe"} else "")
+                     + '; exit 0; fi' if verdict in {"repair", "still-fails", "no-attestation", "core-changed", "reframe", "unverified-reframe", "bad-attestation", "conflicting-pass"} else "")
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
                 result = subprocess.run(cli, env={**os.environ, "PATH": str(binary), "NOTION_TOKEN": "not-for-models"}, capture_output=True)
                 self.assertEqual((root / "repair-marker").exists(),
-                                 verdict in {"repair", "still-fails", "no-attestation", "core-changed", "reframe", "unverified-reframe"})
+                                 verdict in {"repair", "still-fails", "no-attestation", "core-changed", "reframe", "unverified-reframe", "bad-attestation", "conflicting-pass"})
                 if checked and verdict in {"pass", "repair", "reframe"}:
                     self.assertEqual(result.returncode, 0, result.stderr)
                     approved = root / "candidate.mdx"
                     self.assertEqual(approved.read_text(), repaired if verdict in {"repair", "reframe"} else final)
                     gate.validate(approved.read_bytes(), json.loads((root / "review.json").read_text()))
                 else:
-                    self.assertEqual(result.returncode, 3 if checked and verdict != "private" else 1)
+                    self.assertEqual(result.returncode, 3 if checked and verdict in {"fail", "still-fails", "core-changed", "unverified-reframe"} else 1)
                     self.assertFalse((root / "candidate.mdx").exists())
-                    if checked:
+                    if result.returncode == 3:
                         self.assertEqual(json.loads((root / "review.json").read_text())["verdict"], "fail")
