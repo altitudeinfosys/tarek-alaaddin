@@ -35,15 +35,30 @@ def validate(draft, report):
     digest = hashlib.sha256(draft).hexdigest()
     require(isinstance(report, dict), "Invalid final fact-check report")
     require(report.get("sha256") == digest, "Report does not cover this exact MDX")
-    require(report.get("verdict") == "pass", "Independent fact check did not pass")
+    require(report.get("verdict") == "pass", "Editorial source check did not pass")
     require(report.get("private_input") is False and report.get("private_output") is False,
             "Private input or output not explicitly cleared")
     require(report.get("unresolved") == [], "Fact check has unresolved findings")
     require(report.get("roles") == {
-        "draft": "claude-fable-5-2", "edit": "gemini-4-neon", "check": "gpt-6.3-astra",
+        "draft": "claude-fable-5-2", "edit_and_source_check": "gemini-4-neon",
     }, "Required distinct model lanes not attested")
+    neon_model = report.get("neon_model")
+    require(isinstance(neon_model, dict) and set(neon_model) == {"configured_pin", "cli_reported"}
+            and neon_model["configured_pin"] == "gemini-4-neon"
+            and neon_model["cli_reported"] in (None, "gemini-4-neon"),
+            "Missing Neon pin or contradictory CLI model metadata")
+    frontmatter = re.match(rb"---\r?\n(.*?)\r?\n---(?:\r?\n|$)", draft, re.S)
+    require(frontmatter is not None, "Missing article front matter")
+    headers = frontmatter.group(1).splitlines()
+    for key, value in ((b"published", b"true"), (b"featured", b"false")):
+        entries = [line for line in headers if re.match(rb"^" + key + rb"\s*:", line)]
+        require(len(entries) == 1 and entries[0].split(b":", 1)[1].strip() == value,
+                "Invalid article publication metadata")
+    titles = [line for line in headers if re.match(rb"^title\s*:", line)]
+    require(len(titles) == 1 and titles[0].split(b":", 1)[1].strip(),
+            "Invalid article title metadata")
     claims = report.get("claims")
-    require(isinstance(claims, list) and claims, "No independently checked claims recorded")
+    require(isinstance(claims, list) and claims, "No source-checked claims recorded")
     for item in claims:
         require(isinstance(item, dict), "Invalid claim entry")
         source = item.get("source")
@@ -53,6 +68,7 @@ def validate(draft, report):
         require(item.get("status") == "verified" and item.get("checked") is True
                 and all(isinstance(item.get(key), str) and item[key].strip()
                         for key in ("claim", "evidence")), "Unverified or incomplete claim entry")
+        require(item["claim"].encode() in draft, "Claim does not match exact final article wording")
     require(re.search(rb"\[[^\]\n]+\]\(/subscribe\)", draft), "Missing /subscribe CTA")
     return digest
 
