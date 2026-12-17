@@ -1,6 +1,6 @@
 ---
-title: "A New Bill Would Ask Who You Are Before You Download Some Open AI Models"
-description: "H.R. 11301, the TRACE Act, would require name-and-organization disclosure to download certain powerful open-weight AI models and government ID to upload them."
+title: "What the TRACE Act Would Ask Before You Download Some AI Models"
+description: "H.R. 11301 would require registration for certain AI models, agents, and tools tied to foreign entities of concern. Here’s what downloaders and uploaders would have to provide."
 date: "2026-12-17"
 category: "AI Policy"
 tags: ["AI regulation", "open source", "TRACE Act", "AI policy"]
@@ -9,51 +9,36 @@ published: true
 featured: false
 ---
 
-If H.R. 11301 became law, downloading the weights of certain powerful AI models would start with a question: who are you? You would have to provide your name and, if applicable, the organization you represent.
+**Correction (December 17, 2026):** An earlier version understated what downloaders would have to provide, oversimplified the rules for uploaders, and misstated which AI models would be covered and who would administer the requirements. It also gave the bill an incorrect expanded title. This article now reflects the introduced text of H.R. 11301.
 
-You would not have to hand over a government ID to download a model. Under the bill, the government-ID requirement applies to developers uploading covered model weights, not to people downloading them. That distinction matters if you build with or publish open-weight models.
+Downloading certain AI model weights could require more than an account. Under the proposed TRACE Act, a covered platform would have to collect your name, country, any organization you’re acting for, a verified email address and phone number, and payment information if applicable. Section 2 does not require downloaders to provide a government ID.
 
-## What the bill actually requires
+That’s the difference worth paying attention to. It isn’t a government-ID check for every open model. It is more than a name field for the downloads the bill covers.
 
-Per [Congress.gov](https://www.congress.gov/bill/119th-congress/house-bill/11301), H.R. 11301 is titled the "Transparency and Responsibility for AI Companies to Ensure Safety Act," or the TRACE Act. Representative Josh Gottheimer (D-NJ-5) introduced it on December 9, 2026, with one cosponsor, Representative John Moolenaar. It was referred to the House Committee on Energy and Commerce. As of December 17, 2026, its status is Introduced, and it has not passed committee.
+## What the bill would collect
 
-The bill would target platforms that host model weights rather than the models themselves. For covered models, it would create two tiers of identity verification:
+Representatives Josh Gottheimer and John Moolenaar introduced [H.R. 11301, the TRACE Act](https://www.govinfo.gov/content/pkg/BILLS-119hr11301ih/xhtml/BILLS-119hr11301ih.html), on December 9, 2026. It was referred to the House Committee on Energy and Commerce. It is a proposal, not a law.
 
-- **Uploaders.** Model developers posting weights would have to verify their identity through a government-issued ID before making the weights available on a platform, and the platform would have to collect and retain that verification.
-- **Downloaders.** People downloading model weights would have to provide their name and, if applicable, the organization they represent—a name-and-affiliation disclosure, not a government ID requirement.
+Section 2 would require covered platforms to collect and keep registration information before the relevant upload or download. The rules differ depending on what you do:
 
-## Which models it covers
+- **Downloading:** Name, country, affiliation if any, verified email and phone number, and applicable payment information.
+- **Uploading as an individual:** Government ID.
+- **Uploading as an organization:** Formation or registration documents, an employer identification number if applicable, and the names and verified identities of beneficial owners.
 
-The bill would not apply to every open model. It would apply specifically to "dual-use foundation models," defined using the compute thresholds in Executive Order 14110—roughly 10^26 FLOP of training compute or equivalent.
+The bill also defines registration information to include records of covered uploads or downloads, such as their date, time, IP address, and which model was transferred. That distinction matters: the data a platform records about the transfer is not the same as the details it asks you to enter.
 
-Suppose a lab releases open weights for a model that meets that threshold. Before a platform could host the release, the uploader would have to verify their identity with a government-issued ID, which the platform would collect and retain. Before you could download those weights, you would have to provide your name and, if applicable, the organization you represent. A smaller model outside the "dual-use foundation models" definition would not trigger either step under this bill.
+## Which models, agents, and tools would count?
 
-Under the bill, the FTC would enforce violations as unfair or deceptive acts under Section 18(a)(1)(B) of the FTC Act, and civil penalties would apply.
+The first test is origin. The bill covers qualifying foundation models, AI agents, and tools developed or provided by a legally defined foreign entity of concern, or derived from a foundation model developed or provided by one. The definition of a derivative includes changes such as fine-tuning or quantizing a model’s weights.
 
-## The pushback
+For a **foundation model**, the bill adds a second test. It would need to meet a parameter threshold set by the Commerce Secretary, be designated by the Secretary, or be declared by its uploader to have been trained, tuned, or marketed for a covered use. The bill does not set an Executive Order 14110 training-compute threshold. The parameter threshold would be set within a year of enactment and updated at least annually. Those additional tests are written for foundation models. Agents and tools have separate definitions, and the foreign-entity or derivative connection still matters.
 
-The Open Intelligence Foundation published an open letter opposing the bill, titled "Protect Open Models. Protect Free Speech. Protect American Innovation." Available on [openintelligence.org](https://www.openintelligence.org/), the letter states bluntly: "Knowledge is not contraband. Code is expression."
+A covered platform is an online service based in the U.S. or serving people located here that makes covered models available for download. The bill assigns administration to the Commerce Secretary through the Office of Information and Communications Technology and Services, not the FTC. It sets maximum fines of $50,000 per platform violation and $10,000 per violation for users who knowingly submit false information.
 
-The letter argues that:
+## The trade-off
 
-- identity registries for downloading models are a form of prior restraint on speech;
-- registration requirements create chilling effects on researchers and developers;
-- the bill would push AI development overseas and undermine U.S. competitiveness;
-- open models drive innovation, security research, and economic growth.
+The [sponsors say](https://gottheimer.house.gov/posts/release-gottheimer-moolenaar-introduce-bipartisan-legislation-to-stop-cybercriminals-from-using-open-source-ai-hacking-tools) registration would help deter misuse and make covered transfers easier to trace. The trade-off is that researchers and ordinary developers using the same downloads would also have to identify themselves. Platforms would create records linking personal details with covered transfers.
 
-The letter has over 100 signatories. They include Andrew Ng, Hugging Face CEO Clem Delangue, Turing Award laureate Yann LeCun, Jeff Dean, John Carmack, and Travis Kalanick, along with representatives from NVIDIA, UC Berkeley, CMU, Mistral AI, Ollama, and others.
-
-## Why the two-tier design still matters
-
-Treating the TRACE Act as a government-ID check for downloaders gets the bill wrong, but dismissing the download step as just a name field misses why opponents are pushing back. The Open Intelligence Foundation letter objects to identity registries and registration requirements for downloading models as such, arguing they chill research and act as prior restraint on speech.
-
-Meanwhile, the heavier compliance burden falls on uploaders and hosting platforms. Requiring platforms to collect and retain government-issued ID verification from developers who post covered model weights would set a much higher bar for publishing those weights than for downloading them.
-
-Introduction is not passage, and H.R. 11301 has not passed committee. Still, its two-tier structure is worth watching closely, because it lays out where the bill's sponsors would place identity checkpoints on open-weight AI.
+The bill does set limits: platforms couldn’t use registration data for targeted ads or AI training, would have to protect it, and would have to delete it within two years of the user account’s last access. Those safeguards limit what platforms can do with the data. They don’t eliminate the need to collect it in the first place.
 
 [Subscribe to the newsletter](/subscribe)
-
-## Sources
-
-1. [Congress.gov — H.R. 11301 bill status page](https://www.congress.gov/bill/119th-congress/house-bill/11301) (verified December 17, 2026)
-2. [Open Intelligence Foundation open letter](https://www.openintelligence.org/) (verified December 17, 2026)
