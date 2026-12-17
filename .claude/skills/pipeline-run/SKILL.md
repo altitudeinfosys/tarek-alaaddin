@@ -179,7 +179,11 @@ and is picked up by the next scheduled run, oldest first.
 
 Read `references/notion-api.md` for query patterns.
 
-1. Query the Notion database for the next queued topic (status = `queued`, sorted by Date Queued ascending, page_size 1)
+1. Snapshot at most the first three eligible queued topics (status = `queued`, oldest by Date
+   Queued, page_size 3); never process more than two distinct topics in this scheduled slot.
+   Do not read the fallback topic's body until needed. Recheck it is still queued before use.
+   If it shares the first topic's page ID, nonempty Source ID, normalized title, or proposed
+   slug, skip it. An explicit override never selects a fallback.
 2. Parse: extract `page_id` and `topic` from results. If empty → STOP.
 3. Read the note body for rich context → store as **topic_context**
 4. Screen the selected topic and context locally for private or sensitive material before
@@ -233,7 +237,13 @@ the raw private note, credentials, or other queue items. The runner writes `cand
 and `review.json` privately on success; use the report as `GATE_REPORT`. Copy the approved bytes
 to the new `content/blog/SLUG.mdx` for the build; if changed afterwards, regenerate and
 independently recheck. Missing lane, private input/output, failed
-check, stale digest, or unresolved findings means stop before staging. The local gate report
+check, stale digest, or unresolved findings means stop before staging. For a scheduled run only, an exit code 3 from pipeline-editorial.py is a pre-publication
+substantive hold: record `failed` with a safe reason (no note text or raw checker findings)
+and try the next distinct eligible topic from the snapshot once, starting again at Phase 1
+with a fresh staging/report directory. Do not run the import again. Any other error, private
+or ambiguous disposition, prior staging/commit/push/PR activity, or an uncertain post result
+stops the slot. Do not retry the same topic or continue after one successful publication.
+The local gate report
 must bind the approval to the exact final MDX, including any build fixes.
 
 ### Phase 2 (continued): Build, Branch & PR
@@ -314,7 +324,11 @@ Read `references/social-copy-formats.md` for format rules.
    at the exact URL and the deployed MDX digest on the article element, not a generic HTTP
    200 or a preview deploy. If it times out, set `failed` with a safe reason and stop before
    sharing. Use only the URL returned by the gate.
-3. Generate X/Twitter copy (280 chars max) and LinkedIn copy (150-300 words)
+3. Generate X/Twitter copy (280 chars max) and LinkedIn copy (150-300 words) only from the
+   approved article and its verified link, never the old title, original brief, held draft
+   or queue copy. Preserve the exact factual scope and qualifiers of the verified angle;
+   do not reintroduce removed claims or add new factual assertions. If uncertain, use
+   the approved article title and link only.
 4. Update Notion with X Text, LinkedIn Text, Blog URL, and status = `generated`
 
 ### Phase 5: Post to X

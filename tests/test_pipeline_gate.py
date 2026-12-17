@@ -140,7 +140,8 @@ class EditorialRunner(unittest.TestCase):
         web = {"type": "item.completed", "item": {"type": "web_search"}}
         for checked, verdict in ((True, "pass"), (False, "pass"), (True, "fail"),
                                  (True, "repair"), (True, "still-fails"), (True, "private"),
-                                 (True, "no-attestation"), (True, "core-changed")):
+                                 (True, "no-attestation"), (True, "core-changed"),
+                                 (True, "reframe"), (True, "unverified-reframe")):
             with self.subTest(checked=checked, verdict=verdict), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 binary = root / "bin"
@@ -163,6 +164,8 @@ class EditorialRunner(unittest.TestCase):
                     decision["unresolved"] = ["Unsupported absolute claim"]
                 if verdict in {"repair", "still-fails", "private", "no-attestation", "core-changed"}:
                     decision["repair_scope"] = "side_claims_only"
+                if verdict in {"reframe", "unverified-reframe"}:
+                    decision["repair_scope"] = "verified_reframe"
                 if verdict == "private":
                     decision["private_output"] = True
                 answer["item"]["text"] = json.dumps(decision)
@@ -170,24 +173,26 @@ class EditorialRunner(unittest.TestCase):
                 final_review = dict(review)
                 if verdict != "no-attestation":
                     final_review["same_core_claim"] = verdict != "core-changed"
+                if verdict in {"reframe", "unverified-reframe"}:
+                    final_review["verified_reframe"] = verdict == "reframe"
                 pass_event = {**answer, "item": {**answer["item"], "text": json.dumps(final_review)}}
                 repaired_stdout = "\n".join(map(json.dumps, [web, pass_event, success]))
                 stub("codex", "\n".join(map(json.dumps, events)),
                      ('if [ -f repair-marker ]; then seen=; while IFS= read -r line; do '
                       'case "$line" in *"ORIGINAL PUBLIC CANDIDATE"*) seen=yes;; esac; done; '
                       '[ "$seen" = yes ] || exit 96; printf "%s" ') + shlex.quote(repaired_stdout)
-                     + '; exit 0; fi' if verdict in {"repair", "no-attestation", "core-changed"} else "")
+                     + '; exit 0; fi' if verdict in {"repair", "no-attestation", "core-changed", "reframe", "unverified-reframe"} else "")
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
                 result = subprocess.run(cli, env={**os.environ, "PATH": str(binary), "NOTION_TOKEN": "not-for-models"}, capture_output=True)
                 self.assertEqual((root / "repair-marker").exists(),
-                                 verdict in {"repair", "still-fails", "no-attestation", "core-changed"})
-                if checked and verdict in {"pass", "repair"}:
+                                 verdict in {"repair", "still-fails", "no-attestation", "core-changed", "reframe", "unverified-reframe"})
+                if checked and verdict in {"pass", "repair", "reframe"}:
                     self.assertEqual(result.returncode, 0, result.stderr)
                     approved = root / "candidate.mdx"
-                    self.assertEqual(approved.read_text(), repaired if verdict == "repair" else final)
+                    self.assertEqual(approved.read_text(), repaired if verdict in {"repair", "reframe"} else final)
                     gate.validate(approved.read_bytes(), json.loads((root / "review.json").read_text()))
                 else:
-                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.returncode, 3 if checked and verdict != "private" else 1)
                     self.assertFalse((root / "candidate.mdx").exists())
                     if checked:
                         self.assertEqual(json.loads((root / "review.json").read_text())["verdict"], "fail")
