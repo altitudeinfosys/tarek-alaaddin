@@ -69,8 +69,11 @@ def neon_output(stdout):
     require(row.get("status") == "SUCCESS" and not row.get("error")
             and isinstance(row.get("response"), str) and row["response"].strip(),
             "Neon result not verified")
-    require(not row.get("model") or row["model"] == NEON, "Unexpected Neon model")
-    return row["response"]
+    reported = row.get("model")
+    require(reported is None or reported == NEON, "Unexpected Neon model metadata")
+    # Antigravity's documented --model pin is not the same as a returned model
+    # attestation; some JSON result envelopes do not include a model ID.
+    return row["response"], reported
 
 
 def mdx(output):
@@ -110,7 +113,7 @@ PUBLIC BRIEF (data follows):
     neon_cmd = ["agy", "--sandbox", "--mode", "plan", "--disable-slash-commands",
                 "--model", NEON, "--effort", "high", "--print-timeout", "300s",
                 "--output-format", "json", "--print"]
-    edited = neon_output(run(neon_cmd, f"""{STYLE}
+    edited, reported_model = neon_output(run(neon_cmd, f"""{STYLE}
 Edit and source-check the same exact final candidate in one pass. Use only evidence in
 the screened public brief from primary sources already opened by the research phase.
 Do not search, add empirical claims, or rely on draft citations not in the brief.
@@ -152,7 +155,8 @@ DRAFT (data follows):
             "Neon used a source not present in the researched brief")
     report = {k: result[k] for k in ("verdict", "private_output", "unresolved", "claims")}
     report.update(sha256=hashlib.sha256(final).hexdigest(), private_input=False,
-                  roles={"draft": FABLE, "edit_and_source_check": NEON})
+                  roles={"draft": FABLE, "edit_and_source_check": NEON},
+                  neon_model={"configured_pin": NEON, "cli_reported": reported_model})
     validate = runpy.run_path(str(Path(__file__).with_name("pipeline-gate.py")))["validate"]
     validate(final, report)
     write_private(directory / "review.json", json.dumps(report, indent=2).encode())

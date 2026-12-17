@@ -235,16 +235,15 @@ with a new mode-0700 directory outside the checkout. The brief contains only loc
 public-safe context and research evidence, slug, and front matter requirements. Never provide
 the raw private note, credentials, or other queue items. The runner writes `candidate.mdx`
 and `review.json` privately on success; use the report as `GATE_REPORT`. Copy the approved bytes
-to the new `content/blog/SLUG.mdx` for the build; if changed afterwards, regenerate and
-source-check the new final candidate. Missing lane, private input/output, failed
+to the new `content/blog/SLUG.mdx` for the build. If any bytes change, stop before staging;
+do not rerun the model lanes or repair the changed candidate in this slot. Missing lane, private input/output, failed
 check, stale digest, or unresolved findings means stop before staging. For a scheduled run only, an exit code 3 from pipeline-editorial.py is a pre-publication
 substantive hold: record `failed` with a safe reason (no note text or raw checker findings)
 and try the next distinct eligible topic from the snapshot once, starting again at Phase 1
 with a fresh staging/report directory. Do not run the import again. Any other error, private
 or ambiguous disposition, prior staging/commit/push/PR activity, or an uncertain post result
 stops the slot. Do not retry the same topic or continue after one successful publication.
-The local gate report
-must bind the approval to the exact final MDX, including any build fixes.
+The local gate report must bind approval to the exact MDX; no build-time copy fixes.
 
 ### Phase 2 (continued): Build, Branch & PR
 
@@ -252,7 +251,8 @@ must bind the approval to the exact final MDX, including any build fixes.
     ```bash
     cd /Users/tarekalaaddin/Projects/code/tarek-alaaddin && npx next build
     ```
-    If build fails 3 times, update Notion status to `failed` and STOP.
+    If the build fails or the approved article bytes change, mark `failed` and stop before staging.
+    Do not edit the candidate to fix the build in this slot.
 
 11. **Create branch, stage through the gate, commit, and push**. Use this guarded sequence
     from the repository root with the run's validated slug, title, and absolute report path.
@@ -388,7 +388,7 @@ All failure actions are designed to self-resolve without user intervention:
 | Duplicate Source ID in Notion | Phase 0.5 | Skip row creation, retry the tag swap only |
 | Tag swap fails after row created | Phase 0.5 | Log loudly; Source ID guard prevents a duplicate next run |
 | No duplicate slug | Phase 2 | Auto-append date suffix to slug |
-| Build passes | Phase 2 | Auto-fix once, retry up to 3x, then mark `failed` |
+| Build passes without article changes | Phase 2 | Stop before staging; mark `failed` |
 | PR merge succeeds | Phase 3 | Mark `failed`, log error, STOP |
 | Logged into X | Phase 5 | Skip X, record `LOGIN EXPIRED: X` in Notion Notes, continue to LinkedIn |
 | Logged into LinkedIn | Phase 6 | Skip LinkedIn, record `LOGIN EXPIRED: LinkedIn` in Notion Notes, continue |

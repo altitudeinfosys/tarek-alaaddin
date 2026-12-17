@@ -16,11 +16,12 @@ and public draft go to the lanes. Keep the brief, report and candidate privately
 outside the checkout; never include raw editorial output in the queue or PR.
 
 On approval, the runner validates the candidate and private report before emitting the
-article. The report binds the exact bytes by SHA-256 and attests Fable for drafting and
-Neon for editing/source-checking. Each material factual claim records its exact wording
+article. The report binds the exact bytes by SHA-256 and records Fable for drafting and the configured Neon model pin for editing/source-checking.
+If the CLI response identifies a model, retain it and reject contradictions; a missing
+CLI-reported model is not a verified actual model ID. Each material factual claim records its exact wording
 and a source from the research brief. The deterministic gate verifies the binding,
 required metadata, privacy flags and source-check report before publication. It does not
-independently determine truth. If the bytes change, obtain a new source check.
+independently determine truth. If the bytes change, stop before staging; do not rerun editorial or amend the article in this slot.
 
 A clear public-content hold exits 3 and can use the existing single scheduled fallback.
 Malformed output, missing sources, privacy ambiguity and other technical failures stop

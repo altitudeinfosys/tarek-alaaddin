@@ -28,6 +28,7 @@ def report():
         "private_output": False,
         "unresolved": [],
         "roles": {"draft": "claude-fable-5-2", "edit_and_source_check": "gemini-4-neon"},
+        "neon_model": {"configured_pin": "gemini-4-neon", "cli_reported": None},
         "claims": [
             {"claim": "Fixture", "source": "https://example.test/fixture",
              "evidence": "Synthetic evidence for the fixture", "checked": True, "status": "verified"}
@@ -134,6 +135,8 @@ class EditorialRunner(unittest.TestCase):
         base = {**report(), "mdx": DRAFT.decode()}
         scenarios = [
             ("pass", {}, 0),
+            ("reported model", {}, 0),
+            ("contradictory model", {}, 1),
             ("hold", {"verdict": "hold", "mdx": None, "unresolved": ["No supported angle"]}, 3),
             ("empty hold", {"verdict": "hold", "mdx": None}, 1),
             ("private", {"private_output": True}, 1),
@@ -157,7 +160,10 @@ class EditorialRunner(unittest.TestCase):
                                     + "\nprintf '%s' " + shlex.quote(output) + "\n")
                     file.chmod(0o700)
                 stub("claude", json.dumps(fable))
-                stub("agy", json.dumps({"status": "SUCCESS", "response": json.dumps({**base, **changes})}),
+                envelope = {"status": "SUCCESS", "response": json.dumps({**base, **changes})}
+                if name in ("reported model", "contradictory model"):
+                    envelope["model"] = "gemini-4-neon" if name == "reported model" else "other-model"
+                stub("agy", json.dumps(envelope),
                      'for arg do last=$arg; done; case "$last" in *"PUBLIC BRIEF"*"DRAFT (data follows):"*) ;; *) exit 98;; esac')
                 stub("codex", "", "exit 97")
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
@@ -168,7 +174,9 @@ class EditorialRunner(unittest.TestCase):
                 approved = root / "candidate.mdx"
                 if expected == 0:
                     self.assertEqual(approved.read_bytes(), DRAFT)
-                    gate.validate(approved.read_bytes(), json.loads((root / "review.json").read_text()))
+                    review = json.loads((root / "review.json").read_text())
+                    self.assertEqual(review["neon_model"]["cli_reported"], envelope.get("model"))
+                    gate.validate(approved.read_bytes(), review)
                 else:
                     self.assertFalse(approved.exists())
                     self.assertFalse((root / "review.json").exists())

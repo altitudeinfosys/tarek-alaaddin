@@ -42,6 +42,11 @@ def validate(draft, report):
     require(report.get("roles") == {
         "draft": "claude-fable-5-2", "edit_and_source_check": "gemini-4-neon",
     }, "Required distinct model lanes not attested")
+    neon_model = report.get("neon_model")
+    require(isinstance(neon_model, dict) and set(neon_model) == {"configured_pin", "cli_reported"}
+            and neon_model["configured_pin"] == "gemini-4-neon"
+            and neon_model["cli_reported"] in (None, "gemini-4-neon"),
+            "Missing Neon pin or contradictory CLI model metadata")
     frontmatter = re.match(rb"---\r?\n(.*?)\r?\n---(?:\r?\n|$)", draft, re.S)
     require(frontmatter is not None, "Missing article front matter")
     headers = frontmatter.group(1).splitlines()
