@@ -207,7 +207,7 @@ Read `references/notion-api.md` for query patterns.
    version applies, and use its date where relevant. Drop unverified claims; date historical
    evidence rather than presenting it as current.
 4. Pass the minimal research log (claim, source URL, relevant evidence, and applicable date
-   or version) to Phase 2. The independent checker still verifies all material claims in the
+   or version) to Phase 2. Neon source-checks all material claims in the
    final candidate, including any the writers added.
 5. Use first-person experiences or personal figures only if Tarek supplied them for public use.
    Do not invent anecdotes or personal metrics. Make hypothetical examples explicit; remove
@@ -221,22 +221,22 @@ Read `references/notion-api.md` for query patterns.
 4. **Prepare the public-safe brief for the Fable 5.2 Medium draft in Phase 2.5**:
    - Use topic + topic_context + research notes as input
    - Frontmatter: title, description, date, category, tags, image, published: true, featured: false
-   - Voice: conversational, direct, bold opinions; **data-driven only with sourced numbers**. Do not invent first-person anecdotes or specific personal metrics — Tarek did not run "700 experiments last month." See Phase 1.5 step 7.
+   - Voice: conversational, direct, bold opinions; **data-driven only with sourced numbers**. Do not invent first-person anecdotes or specific personal metrics — Tarek did not run "700 experiments last month." See Phase 1.5 step 5.
    - One claim early, one reader, one honest example; each sentence earns the next. Pay off the hook. No word, heading, or callout quotas.
    - **The newsletter CTA must link to `/subscribe`** — write it as `[Subscribe to the newsletter](/subscribe)` or similar wording, but the path is always `/subscribe`. There is no `/newsletter` route; it 404s. Seven published posts shipped with that broken link before the path was pinned here.
-   - Keep the draft outside this checkout until the independent check passes.
+   - Keep the draft outside this checkout until the editorial source check passes.
 
 ### Phase 2.5: AI Content Critique
 
-Use `references/critique-process.md`: Neon tightens Fable's draft, then Astra independently
-checks the final claims against public sources. The scheduled runner invokes
+Use `references/critique-process.md`: Fable drafts, and Neon edits and source-checks its final
+article in one pass using the primary-source evidence from Phase 1.5. No separate review lane. The scheduled runner invokes
 `python3 scripts/pipeline-editorial.py "$RUN_DIR" "$RUN_DIR/public-brief.txt" --confirm-public-input`
 with a new mode-0700 directory outside the checkout. The brief contains only locally screened
 public-safe context and research evidence, slug, and front matter requirements. Never provide
 the raw private note, credentials, or other queue items. The runner writes `candidate.mdx`
 and `review.json` privately on success; use the report as `GATE_REPORT`. Copy the approved bytes
 to the new `content/blog/SLUG.mdx` for the build; if changed afterwards, regenerate and
-independently recheck. Missing lane, private input/output, failed
+source-check the new final candidate. Missing lane, private input/output, failed
 check, stale digest, or unresolved findings means stop before staging. For a scheduled run only, an exit code 3 from pipeline-editorial.py is a pre-publication
 substantive hold: record `failed` with a safe reason (no note text or raw checker findings)
 and try the next distinct eligible topic from the snapshot once, starting again at Phase 1
@@ -392,7 +392,7 @@ All failure actions are designed to self-resolve without user intervention:
 | PR merge succeeds | Phase 3 | Mark `failed`, log error, STOP |
 | Logged into X | Phase 5 | Skip X, record `LOGIN EXPIRED: X` in Notion Notes, continue to LinkedIn |
 | Logged into LinkedIn | Phase 6 | Skip LinkedIn, record `LOGIN EXPIRED: LinkedIn` in Notion Notes, continue |
-| Independent sourced check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or allow the runner one scoped repair and a fresh pass; do not retry externally |
+| Neon source check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or allow the runner one scoped repair and a fresh pass; do not retry externally |
 | Exact approved article not live | Phases 4–6 | Hold social publishing; record safe failure and stop |
 | Browser backend unavailable | Phase 0 | Skip social posting phases (5-6), mark `generated` |
 

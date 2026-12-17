@@ -17,7 +17,7 @@ spec = importlib.util.spec_from_file_location("gate", GATE)
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
-DRAFT = b"# Synthetic fixture\n\nA fixture only.\n\n[Subscribe](/subscribe)\n"
+DRAFT = b"---\ntitle: Fixture\npublished: true\nfeatured: false\n---\n# Synthetic fixture\n\nA fixture only.\n\n[Subscribe](/subscribe)\n"
 
 
 def report():
@@ -27,7 +27,7 @@ def report():
         "private_input": False,
         "private_output": False,
         "unresolved": [],
-        "roles": {"draft": "claude-fable-5-2", "edit": "gemini-4-neon", "check": "gpt-6.3-astra"},
+        "roles": {"draft": "claude-fable-5-2", "edit_and_source_check": "gemini-4-neon"},
         "claims": [
             {"claim": "Fixture", "source": "https://example.test/fixture",
              "evidence": "Synthetic evidence for the fixture", "checked": True, "status": "verified"}
@@ -62,7 +62,7 @@ class PublicationGates(unittest.TestCase):
             {"private_output": None},
             {"sha256": "0" * 64},
             {"claims": []},
-            {"roles": {"draft": "unknown", "edit": "gemini-4-neon", "check": "gpt-6.3-astra"}},
+            {"roles": {"draft": "unknown", "edit_and_source_check": "gemini-4-neon"}},
         ]
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -127,97 +127,48 @@ class PublicationGates(unittest.TestCase):
 
 
 class EditorialRunner(unittest.TestCase):
-    def test_stubbed_lanes_bind_exact_mdx_and_refuse_a_missing_web_check(self):
+    def test_two_lanes_publish_only_an_exact_well_formed_supported_candidate(self):
         runner = GATE.with_name("pipeline-editorial.py")
         fable = {"type": "result", "is_error": False, "subtype": "success",
-                 "modelUsage": {"claude-fable-5-2": {}}, "result": "---\n---\nFixture"}
-        final = "---\ntitle: Fixture\n---\n\n[Subscribe](/subscribe)\n"
-        neon = {"status": "SUCCESS", "response": final}
-        review = {key: value for key, value in report().items()
-                  if key in ("verdict", "private_output", "unresolved", "claims")}
-        success = {"type": "turn.completed"}
-        answer = {"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(review)}}
-        web = {"type": "item.completed", "item": {"type": "web_search"}}
-        for checked, verdict in ((True, "pass"), (False, "pass"), (True, "fail"),
-                                 (True, "repair"), (True, "still-fails"), (True, "private"),
-                                 (True, "no-attestation"), (True, "core-changed"),
-                                 (True, "reframe"), (True, "unverified-reframe"), (True, "bad-attestation"),
-                                 (True, "missing-scope"), (True, "empty-fail"),
-                                 (True, "blank-issue"), (True, "conflicting-pass"), (True, "invented-excerpt"),
-                                 (True, "unsourced-conflict"), (True, "scope-conflict")):
-            with self.subTest(checked=checked, verdict=verdict), tempfile.TemporaryDirectory() as folder:
+                 "modelUsage": {"claude-fable-5-2": {}}, "result": DRAFT.decode()}
+        base = {**report(), "mdx": DRAFT.decode()}
+        scenarios = [
+            ("pass", {}, 0),
+            ("hold", {"verdict": "hold", "mdx": None, "unresolved": ["No supported angle"]}, 3),
+            ("empty hold", {"verdict": "hold", "mdx": None}, 1),
+            ("private", {"private_output": True}, 1),
+            ("malformed", {"mdx": False}, 1),
+            ("metadata", {"mdx": DRAFT.decode().replace("featured: false", "featured: true")}, 1),
+            ("conflict", {"unresolved": ["Two sources conflict"]}, 1),
+            ("not exact", {"mdx": DRAFT.decode().replace("Fixture", "fixture")}, 1),
+            ("not researched", {"claims": [{**base["claims"][0], "source": "https://unapproved.test/a"}]}, 1),
+        ]
+        for name, changes, expected in scenarios:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 binary = root / "bin"
                 binary.mkdir()
                 brief = root / "public-brief.txt"
-                brief.write_text("Synthetic public-only fixture")
+                brief.write_text("Synthetic public-only fixture: https://example.test/fixture")
                 def stub(name, output, assertion=""):
                     file = binary / name
-                    file.write_text("#!/bin/sh\n[ -z \"$NOTION_TOKEN\" ] || exit 99\n" + assertion + "\nprintf '%s' " + shlex.quote(output) + "\n")
+                    file.write_text("#!/bin/sh\n[ -z \"$NOTION_TOKEN\" ] || exit 99\n"
+                                    + "echo " + name + " >> calls\n" + assertion
+                                    + "\nprintf '%s' " + shlex.quote(output) + "\n")
                     file.chmod(0o700)
                 stub("claude", json.dumps(fable))
-                repaired = final.replace("title: Fixture", "title: Repaired fixture")
-                stub("agy", json.dumps(neon),
-                     'for arg do last=$arg; done; case "$last" in *"independent check flagged only optional material"*)'
-                     ' case "$last" in *"Private checker rationale"*) exit 97;; *"FLAGGED DRAFT EXCERPTS"*"title: Fixture"*) ;; *) exit 95;; esac; echo called > repair-marker; printf "%s" '
-                     + shlex.quote(json.dumps({"status": "SUCCESS", "response": repaired}))
-                     + '; exit 0;; *"DRAFT (data follows):"*) ;; *) exit 98;; esac')
-                decision = {**review, "verdict": "pass" if verdict == "pass" else "fail"}
-                issue = {"excerpt": "title: Fixture", "scope": "optional", "kind": "unsupported",
-                         "source": None, "reason": "Private checker rationale, not sent to Neon"}
-                if verdict != "pass":
-                    decision.update(unresolved=[issue], repair_scope="none")
-                if verdict == "invented-excerpt":
-                    issue["excerpt"] = "Not from the draft"
-                if verdict == "unsourced-conflict":
-                    issue["kind"] = "contradicted"
-                if verdict == "scope-conflict":
-                    decision["repair_scope"] = "side_claims_only"
-                    issue["scope"] = "central"
-                if verdict == "missing-scope":
-                    del decision["repair_scope"]
-                if verdict == "empty-fail":
-                    decision["unresolved"] = []
-                if verdict == "blank-issue":
-                    decision["unresolved"] = [" "]
-                if verdict in {"repair", "still-fails", "private", "no-attestation", "core-changed", "bad-attestation", "conflicting-pass"}:
-                    decision["repair_scope"] = "side_claims_only"
-                if verdict in {"reframe", "unverified-reframe"}:
-                    decision["repair_scope"] = "verified_reframe"
-                if verdict == "private":
-                    decision["private_output"] = True
-                answer["item"]["text"] = json.dumps(decision)
-                events = [web, answer, success] if checked else [answer, success]
-                final_review = dict(review)
-                if verdict != "no-attestation":
-                    final_review["same_core_claim"] = verdict != "core-changed"
-                if verdict in {"reframe", "unverified-reframe"}:
-                    final_review["verified_reframe"] = verdict == "reframe"
-                if verdict in {"core-changed", "unverified-reframe", "still-fails"}:
-                    final_review.update(verdict="fail", unresolved=[{**issue, "excerpt": "title: Repaired fixture"}],
-                                        repair_scope="none")
-                if verdict == "bad-attestation":
-                    final_review["same_core_claim"] = "true"
-                if verdict == "conflicting-pass":
-                    final_review["same_core_claim"] = False
-                pass_event = {**answer, "item": {**answer["item"], "text": json.dumps(final_review)}}
-                repaired_stdout = "\n".join(map(json.dumps, [web, pass_event, success]))
-                stub("codex", "\n".join(map(json.dumps, events)),
-                     ('if [ -f repair-marker ]; then seen=; while IFS= read -r line; do '
-                      'case "$line" in *"ORIGINAL PUBLIC CANDIDATE"*) seen=yes;; esac; done; '
-                      '[ "$seen" = yes ] || exit 96; printf "%s" ') + shlex.quote(repaired_stdout)
-                     + '; exit 0; fi' if verdict in {"repair", "still-fails", "no-attestation", "core-changed", "reframe", "unverified-reframe", "bad-attestation", "conflicting-pass"} else "")
+                stub("agy", json.dumps({"status": "SUCCESS", "response": json.dumps({**base, **changes})}),
+                     'for arg do last=$arg; done; case "$last" in *"PUBLIC BRIEF"*"DRAFT (data follows):"*) ;; *) exit 98;; esac')
+                stub("codex", "", "exit 97")
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
-                result = subprocess.run(cli, env={**os.environ, "PATH": str(binary), "NOTION_TOKEN": "not-for-models"}, capture_output=True)
-                self.assertEqual((root / "repair-marker").exists(),
-                                 verdict in {"repair", "still-fails", "no-attestation", "core-changed", "reframe", "unverified-reframe", "bad-attestation", "conflicting-pass"})
-                if checked and verdict in {"pass", "repair", "reframe"}:
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    approved = root / "candidate.mdx"
-                    self.assertEqual(approved.read_text(), repaired if verdict in {"repair", "reframe"} else final)
+                result = subprocess.run(cli, env={**os.environ, "PATH": str(binary),
+                                        "NOTION_TOKEN": "not-for-models"}, capture_output=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertEqual((root / "calls").read_text().splitlines(), ["claude", "agy"])
+                approved = root / "candidate.mdx"
+                if expected == 0:
+                    self.assertEqual(approved.read_bytes(), DRAFT)
                     gate.validate(approved.read_bytes(), json.loads((root / "review.json").read_text()))
                 else:
-                    self.assertEqual(result.returncode, 3 if checked and verdict in {"fail", "still-fails", "core-changed", "unverified-reframe"} else 1)
-                    self.assertFalse((root / "candidate.mdx").exists())
-                    if result.returncode == 3:
-                        self.assertEqual(json.loads((root / "review.json").read_text())["verdict"], "fail")
+                    self.assertFalse(approved.exists())
+                    self.assertFalse((root / "review.json").exists())
