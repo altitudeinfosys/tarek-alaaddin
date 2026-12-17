@@ -143,7 +143,8 @@ class EditorialRunner(unittest.TestCase):
                                  (True, "no-attestation"), (True, "core-changed"),
                                  (True, "reframe"), (True, "unverified-reframe"), (True, "bad-attestation"),
                                  (True, "missing-scope"), (True, "empty-fail"),
-                                 (True, "blank-issue"), (True, "conflicting-pass")):
+                                 (True, "blank-issue"), (True, "conflicting-pass"), (True, "invented-excerpt"),
+                                 (True, "unsourced-conflict"), (True, "scope-conflict")):
             with self.subTest(checked=checked, verdict=verdict), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 binary = root / "bin"
@@ -158,12 +159,21 @@ class EditorialRunner(unittest.TestCase):
                 repaired = final.replace("title: Fixture", "title: Repaired fixture")
                 stub("agy", json.dumps(neon),
                      'for arg do last=$arg; done; case "$last" in *"independent check flagged only optional material"*)'
-                     ' case "$last" in *"Unsupported absolute claim"*) exit 97;; esac; echo called > repair-marker; printf "%s" '
+                     ' case "$last" in *"Private checker rationale"*) exit 97;; *"FLAGGED DRAFT EXCERPTS"*"title: Fixture"*) ;; *) exit 95;; esac; echo called > repair-marker; printf "%s" '
                      + shlex.quote(json.dumps({"status": "SUCCESS", "response": repaired}))
                      + '; exit 0;; *"DRAFT (data follows):"*) ;; *) exit 98;; esac')
                 decision = {**review, "verdict": "pass" if verdict == "pass" else "fail"}
+                issue = {"excerpt": "title: Fixture", "scope": "optional", "kind": "unsupported",
+                         "source": None, "reason": "Private checker rationale, not sent to Neon"}
                 if verdict != "pass":
-                    decision.update(unresolved=["Unsupported absolute claim"], repair_scope="none")
+                    decision.update(unresolved=[issue], repair_scope="none")
+                if verdict == "invented-excerpt":
+                    issue["excerpt"] = "Not from the draft"
+                if verdict == "unsourced-conflict":
+                    issue["kind"] = "contradicted"
+                if verdict == "scope-conflict":
+                    decision["repair_scope"] = "side_claims_only"
+                    issue["scope"] = "central"
                 if verdict == "missing-scope":
                     del decision["repair_scope"]
                 if verdict == "empty-fail":
@@ -184,7 +194,7 @@ class EditorialRunner(unittest.TestCase):
                 if verdict in {"reframe", "unverified-reframe"}:
                     final_review["verified_reframe"] = verdict == "reframe"
                 if verdict in {"core-changed", "unverified-reframe", "still-fails"}:
-                    final_review.update(verdict="fail", unresolved=["Supported angle not retained"],
+                    final_review.update(verdict="fail", unresolved=[{**issue, "excerpt": "title: Repaired fixture"}],
                                         repair_scope="none")
                 if verdict == "bad-attestation":
                     final_review["same_core_claim"] = "true"
