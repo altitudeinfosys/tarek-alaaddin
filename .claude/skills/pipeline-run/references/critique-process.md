@@ -35,8 +35,12 @@ public source brief and draft, never raw checker findings, and rewrites the head
 description and body together. Astra must explicitly confirm the new framing remains on
 the same topic, is directly supported, and has wholly removed the rejected framing. An optional example may be
 removed even if the brief requested it. Use claim-specific source dates/versions when useful,
-not blanket disclaimers. Neon receives only the original public draft and a generic repair prompt, not checker
-findings. The revised article gets a fresh full Astra check and explicit confirmation
+not blanket disclaimers. Neon receives the public draft and bounded verbatim draft excerpts to cut or narrow,
+never checker-generated rationale or links. The private report records exact excerpts,
+whether each finding is central or optional, the cited primary source for contradictions,
+or the reason evidence is missing. Preferences are not blockers. If evidence is debatable,
+the one independent recheck evaluates the source and the exact revised copy; do not add
+an appeal loop or publish unresolved material. The revised article gets a fresh full Astra check and explicit confirmation
 against the original that the verified central claim is unchanged for a side-claim repair; don't layer on
 additional editorial retries. Missing, uncertain, private, or core failures with no supported alternative are held. Even a
 build-only fix invalidates the digest; never change the candidate after approval without a
@@ -50,7 +54,8 @@ The local editorial runner writes the gate report after strict model dispatch, w
   derived from actual runner metadata, not model-generated identities.
 - `verdict`: `"pass"` only on affirmative independent approval.
 - `private_input` and `private_output`: both explicitly `false` only after privacy screen.
-- `unresolved`: array of all unresolved issues (must be empty to publish).
+- `unresolved`: array of factual objections with exact `excerpt`, `scope`, `kind`, `source`,
+  and evidence `reason` (must be empty to publish).
 - `claims`: array of independently verified records with `claim`, `source` (public HTTPS
   URL), `evidence` (what the checked source supports), `checked: true`, and
   `status: "verified"`. Missing verification fails closed.
