@@ -1,0 +1,59 @@
+---
+title: "A New Bill Would Ask Who You Are Before You Download Some Open AI Models"
+description: "H.R. 11301, the TRACE Act, would require name-and-organization disclosure to download certain powerful open-weight AI models and government ID to upload them."
+date: "2026-12-17"
+category: "AI Policy"
+tags: ["AI regulation", "open source", "TRACE Act", "AI policy"]
+image: "/images/blog/ai-regulation.jpg"
+published: true
+featured: false
+---
+
+If H.R. 11301 became law, downloading the weights of certain powerful AI models would start with a question: who are you? You would have to provide your name and, if applicable, the organization you represent.
+
+You would not have to hand over a government ID to download a model. Under the bill, the government-ID requirement applies to developers uploading covered model weights, not to people downloading them. That distinction matters if you build with or publish open-weight models.
+
+## What the bill actually requires
+
+Per [Congress.gov](https://www.congress.gov/bill/119th-congress/house-bill/11301), H.R. 11301 is titled the "Transparency and Responsibility for AI Companies to Ensure Safety Act," or the TRACE Act. Representative Josh Gottheimer (D-NJ-5) introduced it on December 9, 2026, with one cosponsor, Representative John Moolenaar. It was referred to the House Committee on Energy and Commerce. As of December 17, 2026, its status is Introduced, and it has not passed committee.
+
+The bill would target platforms that host model weights rather than the models themselves. For covered models, it would create two tiers of identity verification:
+
+- **Uploaders.** Model developers posting weights would have to verify their identity through a government-issued ID before making the weights available on a platform, and the platform would have to collect and retain that verification.
+- **Downloaders.** People downloading model weights would have to provide their name and, if applicable, the organization they represent—a name-and-affiliation disclosure, not a government ID requirement.
+
+## Which models it covers
+
+The bill would not apply to every open model. It would apply specifically to "dual-use foundation models," defined using the compute thresholds in Executive Order 14110—roughly 10^26 FLOP of training compute or equivalent.
+
+Suppose a lab releases open weights for a model that meets that threshold. Before a platform could host the release, the uploader would have to verify their identity with a government-issued ID, which the platform would collect and retain. Before you could download those weights, you would have to provide your name and, if applicable, the organization you represent. A smaller model outside the "dual-use foundation models" definition would not trigger either step under this bill.
+
+Under the bill, the FTC would enforce violations as unfair or deceptive acts under Section 18(a)(1)(B) of the FTC Act, and civil penalties would apply.
+
+## The pushback
+
+The Open Intelligence Foundation published an open letter opposing the bill, titled "Protect Open Models. Protect Free Speech. Protect American Innovation." Available on [openintelligence.org](https://www.openintelligence.org/), the letter states bluntly: "Knowledge is not contraband. Code is expression."
+
+The letter argues that:
+
+- identity registries for downloading models are a form of prior restraint on speech;
+- registration requirements create chilling effects on researchers and developers;
+- the bill would push AI development overseas and undermine U.S. competitiveness;
+- open models drive innovation, security research, and economic growth.
+
+The letter has over 100 signatories. They include Andrew Ng, Hugging Face CEO Clem Delangue, Turing Award laureate Yann LeCun, Jeff Dean, John Carmack, and Travis Kalanick, along with representatives from NVIDIA, UC Berkeley, CMU, Mistral AI, Ollama, and others.
+
+## Why the two-tier design still matters
+
+Treating the TRACE Act as a government-ID check for downloaders gets the bill wrong, but dismissing the download step as just a name field misses why opponents are pushing back. The Open Intelligence Foundation letter objects to identity registries and registration requirements for downloading models as such, arguing they chill research and act as prior restraint on speech.
+
+Meanwhile, the heavier compliance burden falls on uploaders and hosting platforms. Requiring platforms to collect and retain government-issued ID verification from developers who post covered model weights would set a much higher bar for publishing those weights than for downloading them.
+
+Introduction is not passage, and H.R. 11301 has not passed committee. Still, its two-tier structure is worth watching closely, because it lays out where the bill's sponsors would place identity checkpoints on open-weight AI.
+
+[Subscribe to the newsletter](/subscribe)
+
+## Sources
+
+1. [Congress.gov — H.R. 11301 bill status page](https://www.congress.gov/bill/119th-congress/house-bill/11301) (verified December 17, 2026)
+2. [Open Intelligence Foundation open letter](https://www.openintelligence.org/) (verified December 17, 2026)
