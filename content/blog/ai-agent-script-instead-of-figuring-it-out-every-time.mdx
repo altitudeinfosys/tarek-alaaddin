@@ -1,0 +1,78 @@
+---
+title: "Why Your AI Agent Should Write a Script Instead of Figuring It Out Every Time"
+description: "Grok Bot announced it now turns routines into repeatable scripts. The idea — stop re-thinking recurring work from scratch — matters beyond one product."
+date: "2026-12-18"
+category: AI Tools
+tags: [AI Agents, Automation, Grok Bot, Productivity]
+image: /images/blog/ai-tools.jpg
+published: true
+featured: false
+---
+
+An AI agent that repeats the same job should not have to work out how to do it on every run. It should work it out once, save the steps as a script, and keep its reasoning for the parts that actually change.
+
+That is the idea behind a short announcement Grok Bot made on December 15, 2026. It is worth understanding even if you never use the product.
+
+## A routine you can picture
+
+Here is an illustrative scenario, not a real deployment.
+
+Every weekday morning, an agent collects the new errors from your monitoring tool, groups them by service, and posts a summary to a team Slack channel.
+
+The fetching, grouping, and formatting are the same every day. Only the errors themselves are new.
+
+If the agent approaches each morning as a fresh problem, it has to decide again how to fetch, how to group, and how to format before it reaches the one thing that needs judgment: what today's errors mean.
+
+That re-derivation is spent every run, and a routine runs many times.
+
+## What Grok Bot announced
+
+The [official @bot post on X](https://x.com/bot/status/2132945446033133958) reads:
+
+> Your Grok Bot usage now goes much further. Using code mode, we transform routines into repeatable scripts. Routines now run twice as fast and uses 30% fewer tokens on complex tasks.
+
+To see why that matters, it helps to know what a routine is. The [Grok Bot docs](https://docs.grok.com/grok-bot/skills-routines-and-automations), accessed December 18, 2026, draw the line this way:
+
+- A **skill** is a reusable set of instructions for how to do a task.
+- A **routine** tells one Bot when to run a workflow: on a schedule, or as soon as something happens in an app you use.
+
+Event triggers include Slack, GitHub, Linear, Sentry, PagerDuty, email, and webhooks. Routines run in the cloud while your laptop is closed.
+
+The docs also state the detail that makes this announcement matter: each run spends usage, so a routine that runs often spends more than one that runs rarely.
+
+## Why a script changes the math
+
+A routine is repetition by definition, so any cost that recurs per run adds up in both time and usage.
+
+If a routine can run as a saved script, the repeated steps become mechanical. The model's judgment is saved for the parts that need it.
+
+In the illustrative morning summary, the script would handle the fetch, the grouping, and the layout. The model would be left with interpreting what is new.
+
+The effect grows with frequency. A lower token cost per run stretches a usage allowance further, and it matters most for routines on frequent schedules or busy event triggers.
+
+A script is also only as good as the assumptions it was written under. If the job's inputs change, the saved steps may need rewriting, so the cost of working it out does not necessarily disappear for good.
+
+## What the numbers do and don't tell you
+
+"Twice as fast" and "30% fewer tokens on complex tasks" are @bot's own claims from the announcement post. They are unverified by third parties.
+
+The token figure is also limited to complex tasks. The post does not say what counts as complex, and it does not claim the same saving for simple routines.
+
+As of December 18, 2026, the official docs and changelog offer no supporting detail to check the claims against:
+
+- The [Grok Bot changelog](https://grok.com/product/bot/changelog), whose latest entry is 1.12.1 from December 16, has no code mode entry.
+- The skills and routines docs do not mention code mode, its methodology, or any benchmarks.
+
+So the announcement says what code mode does in one sentence, while neither the changelog nor the skills and routines docs explain how it works or how the numbers were measured.
+
+This article is an overview, not a hands-on review. Treat the figures as a vendor's claim until there is something to check them against.
+
+## The idea outlasts the product
+
+Set the specific numbers aside and the principle still stands: recurring work generally should not be re-thought from scratch.
+
+It gives you a useful question to ask about any agent that runs repeated jobs for you: which parts of this job are the same every time, and is the agent paying to rediscover them?
+
+If it is, the fix is the same regardless of the tool. Work out the stable steps once, save them, and keep the model's reasoning for what is new.
+
+If you want more plain explainers like this one, you can [subscribe here](/subscribe).
