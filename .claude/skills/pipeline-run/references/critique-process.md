@@ -1,9 +1,12 @@
 # Two editorial lanes
 
 1. Fable 5.2 Medium drafts from the screened public brief and its primary-source evidence.
-   Lead with one claim and an honest example; write with momentum, without invented
-   experiences or word-count, heading or callout quotas.
-2. Neon High edits and source-checks the exact final article in one pass. Use only the
+   Put one claim in the opening and ground it in a concrete example. Label imagined
+   scenarios as illustrative; never invent personal experience. Use short paragraphs
+   and natural sentence rhythm. Give the reader an honest reason to keep reading, not
+   repeated cliffhangers. No word-count, heading, or callout quotas.
+2. Neon High edits and source-checks the exact final article in one pass, preserving
+   the opening, voice and pacing except where accuracy or clarity needs an edit. Use only the
    evidence already opened and recorded in Phase 1.5. Remove optional unsupported claims
    everywhere rather than padding the article with disclaimers. If the central angle
    does not hold, narrow it to a supported angle on the same topic or hold. Preserve

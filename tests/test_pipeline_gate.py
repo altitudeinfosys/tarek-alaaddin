@@ -159,12 +159,15 @@ class EditorialRunner(unittest.TestCase):
                                     + "echo " + name + " >> calls\n" + assertion
                                     + "\nprintf '%s' " + shlex.quote(output) + "\n")
                     file.chmod(0o700)
-                stub("claude", json.dumps(fable))
+                stub("claude", json.dumps(fable),
+                     'seen=; while IFS= read -r line; do case "$line" in '
+                     '*"central claim in the opening"*) seen=yes;; esac; done; '
+                     '[ "$seen" = yes ] || exit 96')
                 envelope = {"status": "SUCCESS", "response": json.dumps({**base, **changes})}
                 if name in ("reported model", "contradictory model"):
                     envelope["model"] = "gemini-4-neon" if name == "reported model" else "other-model"
                 stub("agy", json.dumps(envelope),
-                     'for arg do last=$arg; done; case "$last" in *"PUBLIC BRIEF"*"DRAFT (data follows):"*) ;; *) exit 98;; esac')
+                     'for arg do last=$arg; done; case "$last" in *"voice, pacing, and natural rhythm"*"PUBLIC BRIEF"*"DRAFT (data follows):"*) ;; *) exit 98;; esac')
                 stub("codex", "", "exit 97")
                 cli = [sys.executable, str(runner), str(root), str(brief), "--confirm-public-input"]
                 result = subprocess.run(cli, env={**os.environ, "PATH": str(binary),

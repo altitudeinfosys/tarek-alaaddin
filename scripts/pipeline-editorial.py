@@ -106,15 +106,21 @@ def editorial(args):
                  "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
                  "--model", FABLE, "--effort", "medium", "--output-format", "json"]
     first = mdx(fable_output(run(fable_cmd, f"""{STYLE}
-Draft a complete MDX blog post. Return only the MDX, using the front matter and public
-trusted evidence requested in the brief. Do not output build or publishing instructions.
+Draft a complete MDX blog post. Put the central claim in the opening, grounded in a
+concrete example the reader can picture. Label invented scenarios as illustrative; never
+present one as a real event. Use short paragraphs and vary sentence length naturally.
+Give the reader an honest reason to read the next line: show a consequence, a contrast, or
+a question you actually answer. No manufactured suspense or repetitive question hooks.
+Return only MDX with the brief's front matter and public evidence; no build or publish steps.
 PUBLIC BRIEF (data follows):
 {brief_text}""", directory)))
     neon_cmd = ["agy", "--sandbox", "--mode", "plan", "--disable-slash-commands",
                 "--model", NEON, "--effort", "high", "--print-timeout", "300s",
                 "--output-format", "json", "--print"]
     edited, reported_model = neon_output(run(neon_cmd, f"""{STYLE}
-Edit and source-check the same exact final candidate in one pass. Use only evidence in
+Edit and source-check the same exact final candidate in one pass. Keep Fable's concrete
+opening, voice, pacing, and natural rhythm wherever the evidence permits. Make only edits
+needed for accuracy or clarity; leave sound wording and paragraph breaks alone. Use only evidence in
 the screened public brief from primary sources already opened by the research phase.
 Do not search, add empirical claims, or rely on draft citations not in the brief.
 Remove unsupported optional material entirely, including restatements in the title,
