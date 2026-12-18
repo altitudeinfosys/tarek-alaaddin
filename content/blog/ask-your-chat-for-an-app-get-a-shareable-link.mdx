@@ -1,0 +1,81 @@
+---
+title: "Ask Your Chat for an App, and Get a Link You Can Share"
+description: "Grok Bot can build and publish a hosted web app from a chat description. Its auth protects private and team apps behind Grok Build sign-in rather than giving outside customers their own accounts, which decides what fits today."
+date: "2026-12-18"
+category: "AI Tools"
+tags: ["AI", "Grok Bot", "No-Code", "App Building"]
+image: "/images/blog/ai-tools.jpg"
+published: true
+featured: false
+---
+
+Grok Bot can now build and publish a hosted web app from a chat description and give you a link to share. That part is real. The fine print is that the "auth" it includes protects private and team apps behind Grok Build sign-in, not separate accounts for an app's own outside customers.
+
+If you are a non-developer deciding whether to build something this way, that one distinction tells you which ideas generally fit today and which don't.
+
+## What actually shipped
+
+Grok Bot 1.11.3 shipped on December 14, 2026, with a [changelog](https://grok.com/product/bot/changelog) entry that reads:
+
+> Bots can build and publish web apps from your chat, with a Publish card, an App secrets card, and an Apps section in the Library.
+
+The [Apps documentation](https://docs.grok.com/grok-bot/apps) explains how it works: "you describe what you want in chat, your Bot delegates the build to a Grok Build Cloud Agent, and Grok Build handles the hosting, database, auth, and secrets."
+
+So you are not just getting a code snippet to deploy yourself; Grok Build handles the hosting too. According to the docs, "Hosting runs in a dedicated account Grok Build creates for your team," and "Each hosting account is isolated from every other team's and user's." They also state: "If the app needs a database, Grok Build provisions a Postgres database for it."
+
+When you publish, the docs list three sharing levels: People you invite, Team, or Public.
+
+## The word to read twice: auth
+
+"Auth" sits in that feature list next to hosting and database, and it is easy to read it as "my app has user logins." The docs describe something narrower:
+
+> Auth protects private and team apps behind Grok Build sign-in, so only the people you share with can open them.
+
+That is a lock on the door of your app, opened by people you share with signing in through Grok Build.
+
+The docs do not document a customer-facing account system for an app's own users. For public apps, the 1.11.3 changelog notes that "a protected public app gets a generated password on the Secrets card." That gives you one generated password for the app, not per-person accounts.
+
+## One example, two outcomes
+
+Take a hypothetical: a small agency wants a tracker for client projects, with status, owner, and due date for each.
+
+**As an internal tool, it fits.** You describe the tracker in chat and publish it to your Team. Teammates open it behind Grok Build sign-in, Grok Build provisions a Postgres database if the app needs one, and people outside the team cannot open the link. The documented sign-in matches the access control this app needs.
+
+**As a client portal, it doesn't.** Suppose you want each client to log in and see only their own projects. That requires per-client accounts and rules about who sees what, which the current docs do not describe. The documented sharing options are:
+
+- Share privately under People you invite, which gates the app behind Grok Build sign-in rather than a documented customer-facing account system.
+- Publish the app as Public behind the single generated password, which every client would share.
+
+Neither is a customer account system.
+
+That draws a clear line. Internal dashboards, team trackers, and simple public microsites generally fit what is documented today. A product where outside users need their own accounts is a different project, and based on the current docs, this feature does not document a customer-facing account system for that.
+
+## What gets checked before the link goes live
+
+The "Security and controls" section of the docs lists four checks that run before every publish:
+
+- Secrets found in files are blocked.
+- Credential files are blocked.
+- `.env` files are never published.
+- Source maps are never published.
+
+In addition, "an AI security review reads the app's files and blocks serious issues before the app goes live."
+
+Those are useful guardrails, especially if you have never deployed an app before. Still, pre-publish checks do not necessarily guarantee that a finished app is free of flaws, so a public link still calls for normal care.
+
+On Teams and Enterprise plans, the docs also state: "Public sharing is disabled by default for Teams and Enterprise." If the Public option is unavailable, that default setting may be why.
+
+## Is publishing extra, or part of the plan?
+
+As documented, it comes with the plan—if you are on one that includes Cloud Agents.
+
+The docs state: "Apps is available on all paid plans with access to Cloud Agents in Grok Build." The [pricing page](https://grok.com/pricing) shows Cloud Agents & automations included on Premium ($30/mo), Super ($100/mo), and Ultra ($200/mo), and not on Free or Plus. No separate hosting fee is documented for published apps, and no hosting fee line item appears on the pricing page.
+
+Two cautions keep that in perspective:
+
+- **Not every plan qualifies.** Cloud Agents & automations are not included on Free or Plus, so access starts with Premium at $30/mo.
+- **"No fee documented" does not necessarily mean free forever.** It only means no separate hosting fee line item appeared on the pricing page as of December 16–17, 2026. Check the pricing page again before building something you plan to depend on.
+
+So ask your chat for the team tracker. Hold off on the customer portal unless the docs add support for customer accounts, not just Grok Build sign-in.
+
+If you want to keep up with this site, visit the [subscribe page](/subscribe).
