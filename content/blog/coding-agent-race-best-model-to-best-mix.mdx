@@ -1,0 +1,73 @@
+---
+title: "When Mixing Models Ties for First on a Coding-Agent Benchmark"
+description: "Perplexity CLI ties GitHub Copilot Fusion atop the Artificial Analysis Coding Agent Index by pairing Google and Anthropic models — at roughly 2.6× the average API cost per task. The tie shows why the harness matters alongside the model."
+date: "2026-12-18"
+category: AI Tools
+tags: [AI Agents, Coding Tools, Perplexity, Developer Productivity]
+image: /images/blog/ai-tools.jpg
+published: true
+featured: false
+---
+
+Perplexity's new coding agent reached the top of the Artificial Analysis Coding Agent Index without relying on a single model. Its CLI scored 60 with Google's Gemini 4 Carbon writing the code and Anthropic's Claude Opus 5.5 reviewing it.
+
+That score is a joint first with GitHub Copilot Fusion. According to [The New Stack's report](https://thenewstack.io/perplexity-engineering-coding-agent/), Perplexity's new coding agent also outscores Claude Code and Antigravity on the benchmark.
+
+So if you are choosing a coding agent, "which model is best?" may not be the right first question. On this index at least, the harness matters too: how a tool runs the work, and which models it puts on which jobs.
+
+## One model writes, another reviews
+
+Perplexity for Engineering launched in December 2026 as a coding agent for developers. The benchmarked configuration splits the work by role: Gemini 4 Carbon produces the code and Claude Opus 5.5 checks it.
+
+Instead of betting on one model for every step, Perplexity's setup pairs two models from different providers and assigns each a distinct role. On this index, that division of labor was enough to tie for first place and outscore Claude Code and Antigravity.
+
+## The same score at very different prices
+
+A tie on score is not a tie on cost.
+
+| Agent | Index score | Average API cost per task |
+| --- | --- | --- |
+| Perplexity CLI | 60 | $10.92 |
+| GitHub Copilot Fusion | 60 | $4.13 |
+
+Perplexity's run cost roughly 2.6 times as much per task for the same result, according to the Artificial Analysis figures cited by The New Stack.
+
+This is the strongest argument for looking at the harness. Two agents landed on the same score, and the difference between them shows up in the bill. Hitting a benchmark number does not tell you what a workflow costs to run, and mixing models is not automatically cheap.
+
+Perplexity's own research points to the opposite cost trade-off with a different pairing. In a blog post titled "Collaboration beats routing," cited in the same article, the company says pairing Gemini 4 Neon with DeepSeek-V4.1-Flash produced results comparable to running Google's model alone, at roughly half the cost across three benchmarks. That is a vendor reporting on its own approach, so treat it as a claim to check rather than a settled finding.
+
+## What switching models costs
+
+Switching models mid-session also affects the bill. Perplexity says a mid-session switch costs one uncached turn. Jesse Dwyer, the company's chief communications officer, put it this way to The New Stack:
+
+> "The new model reads your history once at the uncached price, and the conversation and your code come with it."
+
+In other words, according to Perplexity, the switch has a one-turn uncached price, and your conversation and code carry over.
+
+## What this changes when you pick a tool
+
+Here is an illustrative scenario, not a real team. Suppose a team chooses its coding agent strictly by picking one model and looking only at benchmark scores. On this index, that approach would miss a multi-model setup like Perplexity CLI tying for first — and if it ignored per-task API cost, it would miss a roughly 2.6× price gap between two agents with the exact same score of 60.
+
+A harness-first evaluation asks different things:
+
+- Which models does the tool use, and for which roles?
+- What does a task cost on average, not just what does it score?
+- What happens to your context and your bill when the tool changes models mid-session?
+
+## What the evidence does not show
+
+This is one index and one snapshot, and the top result is a tie. It does not establish that multi-model agents will necessarily beat single-model agents on your codebase, or that the ordering will hold.
+
+It also says nothing here about day-to-day use. This is an overview of published results, not a hands-on review.
+
+For reference, The New Stack reports that Perplexity for Engineering is available on Pro and Max plans through a Mac app and a CLI for macOS and Linux. It also has a Connected Devices feature that distributes agent assignments across local machines and remote servers over SSH.
+
+The narrower conclusion is the one the numbers support. A multi-model coding agent has tied for first on a leading coding-agent benchmark, and the gap between the two tied leaders is in cost, not score. That is reason enough to evaluate the harness and not only the model inside it.
+
+For future articles, you can [subscribe here](/subscribe).
+
+## Sources
+
+- Paul Sawers, "Perplexity's new coding agent outscores Claude Code and Antigravity on a leading coding benchmark," The New Stack, December 18, 2026: https://thenewstack.io/perplexity-engineering-coding-agent/
+- Artificial Analysis Coding Agent Index: https://artificialanalysis.ai/agents/coding-agents?routers=true
+- Perplexity, "Collaboration beats routing," as cited in The New Stack article above.
