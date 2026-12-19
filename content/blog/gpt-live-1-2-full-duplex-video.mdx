@@ -1,0 +1,126 @@
+---
+title: "ChatGPT Can Now Watch, Listen, and Talk at the Same Time"
+description: "GPT-Live-1.2 adds full-duplex video to ChatGPT Voice. A fast voice-and-video frontend hands harder reasoning to a backend frontier model — the same pattern available in the API."
+date: "2026-12-19"
+category: "AI"
+tags: ["AI", "OpenAI", "Voice AI", "GPT-Live"]
+image: "/images/blog/ai-abstract.jpg"
+published: true
+featured: false
+---
+
+The model that talks to you in ChatGPT Voice can now see what you're looking at, but it isn't the model that does the hard thinking. That split is the most useful thing to understand about GPT-Live-1.2.
+
+Here is an illustrative scenario, not a real event. You're crouched in front of a dishwasher that won't drain, phone in one hand, camera pointed at the filter. You ask what to check, and a voice answers while you're still moving the camera. You interrupt, and it adjusts. Then you ask a harder question about what an error code means for your specific model.
+
+The voice doesn't work that one out itself. It passes the question to a stronger model in the background, and it can keep talking while that work happens.
+
+## What launched
+
+On December 18, 2026, OpenAI announced GPT-Live-1.2 with the tagline "A new voice model that can listen, speak, and see—all at the same time." OpenAI calls it "our smartest and most natural-sounding voice model yet."
+
+The first GPT-Live model, released July 8, 2026, introduced full-duplex audio: listening and speaking at once, rather than taking turns. GPT-Live-1.2 extends that to live video.
+
+During a voice conversation, the model continuously processes speech along with video frames from your camera or a shared phone screen. OpenAI's examples include:
+
+- step-by-step guidance, such as assembling furniture or troubleshooting a dishwasher
+- proactive feedback
+- translating written text such as menus and street signs
+
+The camera is only active when you turn on live video. Screen sharing is in the + menu.
+
+Advanced Voice previously handled video and screen sharing. It was retired earlier in December.
+
+## The voice you hear is a frontend
+
+OpenAI's announcement says the model processes speech and video while it "determines when to speak or when to delegate more complex reasoning tasks to our frontier models."
+
+The system card is more specific. It describes a two-part system:
+
+- **Frontend:** the voice model. It handles listening and speaking, and it cannot call tools directly. It can either delegate or end the call.
+- **Backend:** a separate model that does the reasoning or tool use. The voice model passes it the request verbatim.
+
+Voice assistants used to trade speed for smarts: fast replies were shallow, and smart replies were slow. This design separates the two jobs. One model keeps the conversation natural and interruptible, including while it watches. The other takes the questions that need more time.
+
+It also changes how you judge the answers. When a reply is good or bad, the cause may sit in either half: what the frontend saw and passed along, or what the backend did with it.
+
+## Who gets what
+
+| Plan | Default model | Live video and screen sharing |
+| --- | --- | --- |
+| Plus, Pro, Business, Enterprise | GPT-Live-1.2 | Yes, on iOS and Android, rolling out |
+| Free, Go | GPT-Live-1.2 Quip | No, audio only |
+
+GPT-Live-1.2 is the default for those paid plans in ChatGPT, Codex, and Dots. Even on paid plans, there are limits:
+
+- **Mobile only:** live video and screen sharing aren't available on web or desktop.
+- **Not everywhere in the product:** they aren't available in Codex or on dot calls.
+- **Not every region:** UAE inference residency stays on Live 1.1 at launch.
+
+For Plus, Pro, and Business, OpenAI says video doesn't use up your allowance faster.
+
+The release also adds 15 voices in ChatGPT, for 41 in total across 11 languages.
+
+## For builders: the same split, with your backend
+
+The API exposes the same architecture.
+
+- **Model ID:** `gpt-live-1.2`
+- **Inputs and outputs:** audio, text, and video in; audio and text out
+- **Sessions:** created through the `v1/live/sessions` endpoint, with a WebRTC connection for audio and video
+- **New parameter:** `speech_eagerness`, which controls response timing during pauses
+- **Voices:** 10 new ones, for 40 in total
+
+GPT-Live-1.2 Quip is not in the API.
+
+You choose how the frontend hands off work. OpenAI documents two modes:
+
+- **Responses delegation:** OpenAI runs a backend model you pick. The docs suggest gpt-6-luna or gpt-6-sol.
+- **Client delegation:** you connect any model, agent, or service yourself.
+
+Pricing is per minute, billed per second:
+
+| Session state | Price |
+| --- | --- |
+| Active audio | \$0.05 per minute |
+| Active audio with video shared | \$0.07 per minute |
+| Standby | \$0.02 per minute |
+
+Backend model and tool charges are separate. The per-minute rate covers the conversation, not the reasoning behind it.
+
+## How good is it, and where does it slip?
+
+These numbers come from OpenAI, not from independent testing.
+
+- **τ-Voice 2.0:** GPT-Live-1.2 paired with GPT-6.3 Astra scored 91.3% in English and 88.3% multilingual.
+- **Full-Duplex-Bench 1.5:** 94% on side conversations and background speech, up from 60% with GPT-Live-1.1.
+- **Across benchmarks:** it scored higher than or tied every other model on 4 of 5 video benchmarks, and higher on 4 of 5 voice benchmarks.
+
+The headline τ-Voice score is for a pairing of a voice model and a backend model. That is the architecture showing up in the benchmark.
+
+OpenAI also states limits for live video. The model may:
+
+- miss quick movements
+- misread small text
+- claim a step was completed when it was skipped
+
+The last one matters most for the dishwasher scenario. If you're following spoken steps with your hands full, a model that may confirm a step you didn't finish is a reason to check the work yourself.
+
+## The takeaway
+
+GPT-Live-1.2 is easy to describe as "ChatGPT can see now." The more durable idea is the division of labor: a real-time model that listens, watches, and talks, in front of a stronger model that reasons.
+
+That is how OpenAI builds its voice agents, and now its video agents. With delegation in the API, builders can use the same pattern with a backend of their choice.
+
+If you'd like to follow more posts like this, you can [subscribe here](/subscribe).
+
+## Sources
+
+- [Introducing GPT-Live-1.2 with full-duplex video](https://openai.com/index/introducing-gpt-live-1-2/) (OpenAI announcement)
+- [GPT-Live-1.2 system card](https://deploymentsafety.openai.com/gpt-live-1-2)
+- [ChatGPT Voice](https://help.openai.com/en/articles/20001274-chatgpt-voice) (OpenAI Help Center)
+- [Live delegation guide](https://developers.openai.com/api/docs/guides/live-delegation)
+- [Live guide](https://developers.openai.com/api/docs/guides/live)
+- [gpt-live-1.2 model page](https://developers.openai.com/api/docs/models/gpt-live-1.2)
+- [API pricing](https://developers.openai.com/api/docs/pricing)
+- OpenAIDevs benchmark and limitations posts: [post 1](https://x.com/OpenAIDevs/status/2133961310098583746) and [post 2](https://x.com/OpenAIDevs/status/2133961332357828946)
