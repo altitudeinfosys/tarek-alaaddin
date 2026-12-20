@@ -1,0 +1,88 @@
+---
+title: "What a 30B AI Model Running on Your Own Mac Can Do Now"
+description: "Meta's 30B Muse Glimmer 1.5 runs on a 32 GB Mac with 4-bit weights, and Meta's own benchmark table shows coding and agent scores far higher than Muse Glimmer 1.0."
+date: "2026-12-19"
+category: "AI"
+tags: ["AI", "Open Source", "Local AI", "Meta", "LLM"]
+image: "/images/blog/ai-abstract.jpg"
+published: true
+featured: false
+---
+
+A 30B model that fits on a 32 GB Mac with 4-bit weights now scores 74.1 on DeepSWE v1.1, where its predecessor scored 4.4.
+
+That is the claim in Meta's benchmark table for Muse Glimmer 1.5, released on December 18, 2026. If you write software and have dismissed local models as too weak for agent work, that table is the reason to look again. It is also a reason to read the fine print.
+
+## The setup you can picture
+
+Here is an illustrative scenario, not a report of a test.
+
+A developer has a Mac with 32 GB of memory. They run one command:
+
+```bash
+ollama run muse-glimmer-1.5
+```
+
+Ollama lists the download at 19 GB. Its library page says the model runs on a 32 GB Mac or a 24 GB graphics card (it names the RTX 4090 and RX 7900 XTX) with 4-bit weights.
+
+There is no API key or per-token bill in that picture, and the code stays on the machine. None of that is new for local models. The new part is what Meta says this one can do once it is running.
+
+## The jump, in Meta's numbers
+
+Meta describes Muse Glimmer 1.5 as "a 30-billion-parameter dense multimodal language model." The Hugging Face model card puts the total at about 29.6B parameters, including a vision encoder of about 1.8B.
+
+Meta's blog post benchmark table compares Muse Glimmer 1.5 with Muse Glimmer 1.0 (the Hugging Face model card also lists the DeepSWE v1.1 and Terminal-Bench 4.1-AA results):
+
+- **DeepSWE v1.1:** 74.1, up from 4.4
+- **Terminal-Bench 4.1-AA:** 34.9, up from 0.5
+- **OSWorld v2.1:** 32.1, up from 1.9
+- **AutomationBench-AA:** 65.0, up from 6.8
+- **AA-Briefcase v1.1 (Elo):** 1,547, up from 480
+
+By these numbers, the first version posted single-digit scores on the first four benchmarks, while Muse Glimmer 1.5 posts scores roughly 10 to 70 times higher—plus a jump of more than 1,000 Elo points on AA-Briefcase v1.1.
+
+The same table lists Qwen4-35B-A3B at 63.0 on DeepSWE v1.1 and 21.2 on Terminal-Bench 4.1-AA. On Terminal-Bench, that is the next closest score to Muse Glimmer 1.5.
+
+## Other details that matter
+
+Three other details matter if you plan to use it for real work.
+
+**Context.** The model card lists context length as "1M+", and Meta's blog notes "longer context handling." Meta's post says: "With 4-bit KV-cache quantization, 32 GB of RAM is enough for a million tokens of context." The model card puts INT4 weights plus a 1M-token KV cache at about 22.1 GiB.
+
+**Inputs.** It accepts text, images, and video, and it outputs text.
+
+**License.** Meta is releasing it under Apache 2.0.
+
+Besides the run command above, the model is also listed with a launch command:
+
+```bash
+ollama launch claude --model muse-glimmer-1.5
+```
+
+## Read the table carefully
+
+These qualifiers keep the claim honest.
+
+First, these are Meta's numbers, published by Meta about Meta's model. The evidence here is the vendor's blog post and model card, not an independent evaluation.
+
+Second, the comparison is not quite like for like. On DeepSWE v1.1, the table reports Muse Glimmer 1.5 at an "xhigh" setting and Muse Glimmer 1.0 at "high". The table does not isolate how much of the gap comes from the setting versus the model itself.
+
+Third, a benchmark score is not your repository. A 74.1 on DeepSWE v1.1 tells you how the model did on that benchmark's tasks. It does not necessarily tell you how it will handle your codebase, your tooling, or your tolerance for wrong answers.
+
+Fourth, "fits" is not the same as "comfortable". About 22.1 GiB for weights and a full cache on a 32 GB machine leaves limited headroom for everything else you run.
+
+Meta reports throughput on an Apple M5 Max of about 55 tokens per second for decoding and about 1.4K tokens per second for prefill at 128 tokens. That is one chip and one short measurement. It may not reflect a different Mac, and it does not tell you how long filling a very large context would take.
+
+## So what can it do now?
+
+On the evidence available, a 30B model you can download in 19 GB and run on a 32 GB Mac with 4-bit weights now posts coding and agent scores that Meta's table puts ahead of Qwen4-35B-A3B on DeepSWE v1.1 and Terminal-Bench 4.1-AA and far ahead of Muse Glimmer 1.0.
+
+Whether that translates into useful work on your machine is something the table cannot answer. But a local model for coding and agent work, which the 1.0 scores made easy to dismiss, is now worth an afternoon of your own testing.
+
+If this was useful, you can [subscribe here](/subscribe).
+
+## Sources
+
+- [Muse Glimmer 1.5: Pushing the Frontier of Local Agentic Models](https://research.meta.ai/blog/muse-glimmer-1-5), Meta research blog, December 18, 2026
+- [Muse-Glimmer-1.5-30B model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B), Hugging Face
+- [muse-glimmer-1.5](https://ollama.com/library/muse-glimmer-1.5), Ollama library
