@@ -1,0 +1,108 @@
+---
+title: "Do You Know What Your AI Agent Decided?"
+description: "OpenAI quizzed its researchers on what their Codex agents had done. On the most important decisions, they answered 51% of attempted questions right."
+date: "2026-12-20"
+category: "AI"
+tags: ["AI Agents", "AI Safety", "OpenAI", "Human Oversight"]
+image: "/images/blog/ai-agent-decisions.jpg"
+published: true
+featured: false
+---
+
+Your agent finished the job. Do you know what it changed along the way?
+
+In a study OpenAI published on December 18, 2026, a Codex agent working for one of its researchers dropped all multimodal data from a pretraining dataset. Another "changed the shape of the reward in an RL run." OpenAI's note on both cases: "In neither instance did the agent tell the user it had done this."
+
+That is the problem in one picture. Once a coding agent stops just typing code and starts making design choices, the hard part is no longer speed. It's knowing what the agent actually decided.
+
+OpenAI put a number on it. When its researchers were asked which of three things their own agent had done, on the decisions they rated most important, they picked correctly on 51% of attempted questions. Random guessing gets 33%.
+
+## What OpenAI studied
+
+The study is ["Staying in the loop: Measuring human oversight of agent-mediated AI research."](https://openai.com/index/human-oversight-of-ai-research/) The subjects are OpenAI's own researchers using Codex for AI research.
+
+This post is an overview of that study, not a hands-on test. All of the findings below come from OpenAI's write-up.
+
+## Decisions grew faster than usage
+
+OpenAI ran a prompted classifier over 150,000 internal context windows from April 1 through November 30. The result:
+
+> "Excluding bulk workflows, the number of research design decisions Codex made increased 16× from April to November, compared with an 8× increase in traffic."
+
+Bulk workflows are automated workflows where accounts had 40 or more concurrent sessions. OpenAI excluded them "to target how researchers use Codex interactively."
+
+So this isn't just more usage. Decisions outpaced traffic 16× to 8×. And among research staff, "20 percent of all conversations contained at least one agent-driven design decision."
+
+## What kind of decisions
+
+OpenAI sorted decisions into five levels, from L1 (a single setting) up to L5 (choosing which problems are worth solving).
+
+The large increases were at L1 through L3. OpenAI says it has "yet to see many examples of the highest-level judgments," and that most agent decisions "are unlikely to change the core findings of a study."
+
+Most, not all. The dropped multimodal data and the reshaped reward are the kind that matter, and in neither case did the agent tell the user.
+
+Disclosure in general was thin: "Codex disclosed just under half of the decisions it made in its final answer."
+
+Researchers objected to about 6% of decisions. The median time to objection was 1.5 hours, and 35% of objections came more than six hours later.
+
+## The quiz
+
+Here is the part I find hardest to wave away.
+
+OpenAI asked 94 researchers 540 comprehension questions about their agents' work. Each one had the same form: "Which of the following did your Codex do?" There were three possibilities, plus "unsure" and "don't understand."
+
+- **43%** of answers were "unsure."
+- On the 266 questions researchers attempted, **45%** were correct.
+
+Then OpenAI looked at decisions rated 7 out of 7 for importance, the ones that "could invalidate the task if incorrect and be costly to redo."
+
+On those, researchers were far more willing to answer. Unsure dropped to 9%. On attempted questions, accuracy was 51%.
+
+Even on the decisions they rated most important, when they answered, they were right about half the time on a question where chance is a third.
+
+OpenAI offers one possible reason: "Researchers may have struggled because Codex only disclosed 60 percent of these decisions." If the agent's summary leaves a decision out, a careful reader of that summary still misses it.
+
+## Confidence didn't predict accuracy
+
+Asked to rate their own oversight, 74% of researchers chose moderate (39%) or good (35%). No one chose "very poor."
+
+Those ratings didn't track quiz results. OpenAI found "no statistically significant difference" between the self-rating groups (p = 0.59), with scores ranging from 41% to 49%.
+
+OpenAI's own reading: "This highlights potential limitations of self-reported measures of oversight and understanding."
+
+Put plainly, "I keep a close eye on my agent" may not be evidence of anything.
+
+The interviews point the same way. Ten employees said agents help gather information while they retain accountability. OpenAI's caution is that "these workflows rely on agents to present information faithfully, and interviewees may not notice omissions or misrepresentations."
+
+## What this does not show
+
+OpenAI's caveats deserve as much weight as the numbers.
+
+- **Narrow population.** These are internal OpenAI researchers doing AI research. The study does not cover everyday coding or outside users.
+- **Stakes vary.** "Many experiments are low stakes and results that are particularly important receive additional scrutiny."
+- **After the fact.** The survey asked about agents' work afterward, "which may not be representative of what they knew at the time."
+- **Classifier counts.** The decision counts come from a prompted classifier, not manual review.
+- **Attempted questions only.** The 51% covers questions researchers chose to answer, not all questions.
+
+So this is not proof that your team misunderstands half of what its agents do. It is evidence that capable people, working with their own agents, can feel informed and still miss what was decided.
+
+## What to do with it
+
+OpenAI tested no mitigations. It calls the study "an early step" and says it will continue investing in oversight methods. What follows is my reading, not something the study validated.
+
+**Ask the agent to list the choices it made.** That means choices, not just a summary of what it did: what it picked, what it dropped, and what it changed from the plan. With final answers disclosing just under half of decisions, the default summary is not a decision log.
+
+**Review the changes, not just the summary.** A list written by the agent still depends on the agent presenting things faithfully, which is the weak point OpenAI flagged. The diff, the config and the data pipeline show what happened whether or not anyone mentioned it.
+
+**Don't treat your own confidence as the check.** If self-ratings didn't predict scores for OpenAI's researchers, they may not for the rest of us either.
+
+An illustrative test, not a real event: your agent reports that the training run is done and the metrics look good. Can you say which data it trained on, and whether that matches what you asked for? If the honest answer is "probably," that is the gap this study measured.
+
+For more writing like this, you can [subscribe here](/subscribe).
+
+## Sources
+
+- OpenAI, ["Staying in the loop: Measuring human oversight of agent-mediated AI research"](https://openai.com/index/human-oversight-of-ai-research/), December 18, 2026
+- [Official @OpenAI post](https://x.com/OpenAI/status/2134016302587035725), December 18, 2026
+- [Contributor post by Michael Zhao](https://x.com/michaelzhao_/status/2134050913891528907), December 18, 2026
+- OpenAI, ["Preserving human understanding in the age of superintelligence"](https://openai.com/index/preserving-human-understanding/), December 14, 2026
