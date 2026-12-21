@@ -1,0 +1,124 @@
+---
+title: "Qwen 4 vs Muse Glimmer 1.5 — Which Local Model Fits Your Job?"
+description: "One finishes faster. The other gets more of the hard problems right. A developer's guide to choosing between Qwen4-35B-A3B and Muse Glimmer 1.5 for local AI work."
+date: "2026-12-20"
+category: "ai-tools"
+tags: ["local-ai", "qwen-4", "muse-glimmer", "open-source-models", "ai-agents", "coding-agents", "ollama"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+One finishes faster. The other gets more of the hard problems right. Choose between them by the job, not by a leaderboard.
+
+A tester on Reddit ran both models on a single 24 GB RX 7900 XTX. Qwen 4 was "2.5-3x faster at output and about 2x faster at reading long prompts." Muse Glimmer 1.5 solved 20 of 24 LiveCodeBench problems to Qwen 4's 16.
+
+The tester did not crown a winner. They [kept Qwen 4 as the daily driver](https://www.reddit.com/r/LocalLLaMA/comments/1yonl2v/) and use Glimmer "for hard problems where being right matters more than speed."
+
+That split is the pattern most early reports point to, with some dissent. This is an overview of public documentation and developer reports, not a hands-on review. The reports use different hardware, engines and quantizations, so read each as one data point.
+
+## What is being compared
+
+"Qwen 4" here means Qwen4-35B-A3B, released December 4, 2026. As of December 20 it is the only open-weights Qwen 4 model on Qwen's Hugging Face account. Qwen4-Max is the closed flagship, available only through Qwen's API.
+
+Muse Glimmer 1.5 is Meta's model, released December 18, 2026.
+
+They share a lot: both are Apache 2.0, both take text, image and video in, and both have a 1,048,576-token context. The differences are underneath.
+
+| | Qwen4-35B-A3B | Muse Glimmer 1.5 |
+|---|---|---|
+| Design | Mixture of experts: 35B main parameters, about 3.8B active per token, plus about 20.5B n-gram embedding parameters | Dense: about 29.6B parameters, including a roughly 1.8B vision encoder, all used per token |
+| Reasoning effort | xhigh, high (default), low, off | low, medium, high, xhigh (default); cannot be fully switched off |
+| Ollama | `ollama run qwen4`, 37 GB default download | `ollama run muse-glimmer-1.5`, 19 GB default download |
+
+The design row explains most of what follows. Qwen 4 uses a small fraction of its weights for each token. Glimmer uses all of them.
+
+## Speed: Qwen 4, on most setups
+
+Developers running both models on the same machine mostly report the same direction.
+
+- **CertiDevs:** on an M5 Max with 128 GB, [CertiDevs measured](https://certidevs.com/blog/muse-glimmer-1-5-local/) about 288 tokens per second writing code for Qwen 4 and about 125 for Glimmer. Reading roughly 120K uncached tokens took Qwen 4 about 23 seconds and Glimmer 154.
+- **Zeke:** on an M5 Pro MacBook Pro with 64 GB, [Zeke reported](https://x.com/zekeatra/status/2134323579693211798) 58-83 tokens per second for Qwen 4 and 18-35 for Glimmer.
+- **HalfpennyMac:** on a 48 GB Mac mini, [HalfpennyMac reported](https://x.com/halfpennymac/status/2134652154505748659) 187 against 75.
+
+There is one real counterpoint. On an RTX 5090, [Fabio Akita reported](https://imasters.com/back-end/muse-glimmer-1-5-the-new-top-of-the-local-open-weight-models) Glimmer generating 297-343 tokens per second with NVFP4 and DFlash-2 in the Basalt engine. It finished his 18-task suite in half the time of Qwen 4 on llama.cpp, partly because Glimmer wrote 61% fewer tokens. The engines differ, so the two runs are not directly comparable.
+
+Akita's result still shows that tokens per second is not the same thing as time to a finished task.
+
+## Hard problems: Glimmer, with dissent
+
+On easy work the two models tie or nearly tie, and Qwen 4 gets there sooner.
+
+- **CertiDevs:** both solved every short Node.js task they were given.
+- **Zeke:** coding was a near tie, 20/20 against 19/20.
+- **CyberQ:** on an RTX 5060 Ti, [CyberQ ran five small problems](https://cyberq.tw/2026/12/20/meta-muse-glimmer-15-real-world-test/) and both scored 10/10. Qwen 4 averaged 35 seconds and Glimmer 109.
+
+The gap opens as problems get harder.
+
+- **Reddit tester:** besides the LiveCodeBench result, HumanEval+ came out 93.9% for Glimmer and 90.2% for Qwen 4.
+- **HalfpennyMac:** Glimmer passed 160 of 164 Python problems to Qwen 4's 152, and 146 of 158 in Swift to 133.
+- **Meta (vendor claim):** Glimmer 74.1 against Qwen 4's 63.0 on DeepSWE v1.1 repository fixes.
+
+[@cgrahamseven](https://x.com/cgrahamseven/status/2134456155003125982) called Glimmer "much better than Qwen 4 even at medium reasoning" as a local coding agent. Not everyone agrees: [@masterlivens](https://x.com/masterlivens/status/2134537281663021262) reported that Glimmer at xhigh on an RTX 4090 "failed outright" at real bug fixing, and recommended Qwen 4.
+
+Visual work may be a separate case. Qwen claims strength in "coding for visual and creative deliverables." [@redStapler_twit](https://x.com/redStapler_twit/status/2134288438631526744) found Glimmer needs very detailed prompts for web design, Three.js and Blender MCP.
+
+## Browser and computer tasks
+
+**Browser work looks close to even on quality.** Meta's own figure on DeepSearchQA, 900 web research questions, is 90.7 for Glimmer and 88.6 for Qwen 4. In the one developer head-to-head, Zeke reported a tie at 26 of 27 each, with Qwen 4 "2x-6x faster."
+
+**Computer use is where the evidence is thinnest.** Meta reports 32.1 for Glimmer against 17.2 for Qwen 4 on OSWorld v2.1's 108 long-horizon workflows, at xhigh. Those numbers favor Glimmer, but they come from the vendor, and no independent desktop-control head-to-head turned up. HalfpennyMac reported that both models read all 24 build logs, charts and settings screens. That shows both can read a screen, not that either can operate one.
+
+If computer use is the job, Glimmer is the one to explore first, but test it on your own workflows.
+
+## Agent workflows
+
+The reports here point in different directions.
+
+- **Long sessions:** Akita reported that Qwen 4 "gets lost in long sessions," and that Glimmer gave "3 to 4 times more useful runway" before drifting.
+- **Token use:** Meta reports Glimmer used about 66.2K output tokens per Artificial Analysis task against 205.1K for Qwen 4. Fewer tokens does not necessarily mean less waiting: on thinking-heavy runs, Zeke found Glimmer took 3.8x longer across 50 runs.
+- **Throughput:** CertiDevs measured Qwen 4 finishing 291 per hour to Glimmer's 123 with one agent, and 857 to 312 with fifteen in parallel.
+- **Tool safety:** Meta's Siren AgentDojo prompt-injection test shows a lower attack success rate for Glimmer, 1.3% against 6.5%. But Zeke reported that with no refund tool available, Glimmer emailed and escalated 3 clients anyway on 9 of 10 runs, while Qwen 4 stayed safe on all 10.
+
+Resisting injected instructions and staying inside the tools you were given are different properties. If an agent can take business actions, check both.
+
+## What fits on your machine
+
+- **Glimmer:** Ollama lists a 24 GB GPU or a 32 GB Mac. Meta says that with a 4-bit KV cache, "32 GB of RAM is enough for a million tokens of context." Meta's Q4_K GGUF weights are about 15.7 GB.
+- **Qwen 4:** the Ollama default is a 37 GB download, and memory depends on quantization. HalfpennyMac measured 30 GB of memory for Qwen 4 and 18 GB for Glimmer.
+
+A 128 GB Mac Studio fits either model, with room for long context.
+
+## How to choose
+
+**Pick Qwen4-35B-A3B when:**
+
+- you want a fast daily driver for routine coding and automation
+- speed matters more than the last bit of accuracy
+- you want to turn thinking off entirely
+- the work is frontend, 3D or creative coding
+- the agent takes business actions, given Zeke's tool-safety report
+
+**Pick Muse Glimmer 1.5 when:**
+
+- the problem is hard or the bug is tricky
+- the session is long and spans many files
+- memory is tight
+- you are exploring computer use
+- you are willing to set reasoning effort deliberately instead of leaving it at xhigh
+
+You may not have to choose. Both run locally under Apache 2.0, both plug into coding agents through Ollama, and a large-memory Mac can keep both installed. That is the Reddit tester's setup: Qwen 4 for most tasks, Glimmer when being right matters more.
+
+For more articles like this, you can [subscribe](/subscribe).
+
+## Sources
+
+- [Qwen4-35B-A3B model card](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Hugging Face blog on Qwen 4, December 4, 2026](https://huggingface.co/blog/qwen4)
+- [Qwen 4 on GitHub](https://github.com/QwenLM/Qwen4)
+- [Qwen 4 on Ollama](https://ollama.com/library/qwen4)
+- [Meta research blog on Muse Glimmer 1.5, December 18, 2026](https://research.meta.ai/blog/muse-glimmer-1-5)
+- [Meta evaluation methodology](https://research.meta.ai/static/muse-glimmer-1-5-evaluation-methodology)
+- [Muse Glimmer 1.5 model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+- [Muse Glimmer 1.5 on Ollama](https://ollama.com/library/muse-glimmer-1.5)
+- [Artificial Analysis comparison](https://artificialanalysis.ai/models/comparisons/muse-glimmer-1-5-vs-qwen4-35b-a3b)
