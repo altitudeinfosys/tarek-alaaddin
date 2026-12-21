@@ -1,0 +1,103 @@
+---
+title: "Who Owns the Software Around Your AI Model?"
+description: "Earendil released Pi Roam as an MIT-licensed public alpha built on the Pi agent harness. Here is what owning that layer changes, and what the alpha asks you to give up."
+date: "2026-12-21"
+category: "ai-tools"
+tags: ["ai-tools", "open-source", "pi-roam", "agents", "self-hosted", "earendil"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+The model is the part of your AI setup you can swap. The harness is the part that holds your stuff, so who owns the harness may matter more than which model sits behind it.
+
+The harness is the software around the model: it supplies context, tools, memory, and a place to run. Your conversations, files, and credentials pass through it.
+
+Here is an illustrative setup, drawn from documentation rather than from a real deployment. One Apple Silicon Mac runs two servers. One is Pi Roam, listening on its default port, 8799. The other is Ollama, serving a local model at `localhost:11434`. The agent, its sessions, and the model all sit on hardware you control.
+
+On paper, that setup became possible on December 21, 2026. The rest of this post covers what you get from it and what it costs while the software is an alpha.
+
+One caveat first: this is not a hands-on review. Nothing here has been tested by this site. Everything comes from Earendil's posts, the project's docs, and same-day coverage.
+
+## What Earendil shipped
+
+On December 21, 2026, Earendil released [Pi Roam as a public alpha](https://earendil.com/posts/pi-roam/) and [announced a $25M seed round](https://earendil.com/posts/announcing-roam-and-seed/). TechCrunch [covered it the same day](https://techcrunch.com/2026/12/21/earendil-releases-pi-roam-an-open-source-agentic-operating-system/).
+
+Earendil calls Pi Roam "a small operating system for agents." The docs are blunter: "an experimental agentic operating system."
+
+It builds on Pi, the minimal, extensible open-source agent harness created by Mario Zechner. Pi moved in April 2026 to Earendil, the company founded by Armin Ronacher and Colin Daymond Hanna. The code is [MIT-licensed on GitHub](https://github.com/earendil-works/pi).
+
+Earendil describes the design this way:
+
+- **It is self-hosted.** "Roam runs on a machine under your control." You reach it from a web browser or a macOS desktop app, and the desktop apps are described as "thin wrappers around the same pages."
+- **It is multiplayer.** You can invite people to sessions and projects, and they can join by link "even without an account." Roles are Viewer, Participant, Editor, Admin, and None.
+- **It is built from plugins.** Earendil says "everything in it is built on plugins, including the coding agent app itself." Owners add plugins from npm, git, or a folder. The agent can also write new ones, and Earendil's examples include a Kanban board, an issue tracker, a calendar, and a game.
+- **Agents work in three places.** They can run on this device, on an SSH host, or on a Radius machine.
+
+Underneath sit Chord and Pi Durable, which Earendil released in October 2026 and describes as "a harness as library for building agents that survive crashes."
+
+## What owning the harness changes
+
+**Where your data lives.** Because the server is self-hosted, conversations, files, and credentials stay on your machine instead of in a vendor's hosted product.
+
+**Which model you use.** Pi is "model-agnostic." Per the docs, "Agents' models come from the model providers the owner signed in to." Cloud providers work.
+
+So do compatible endpoints. The [model providers plugin docs](https://github.com/earendil-works/pi/blob/main/apps/roam/plugins/providers/README.md) list `openai-completions`, `openai-responses`, `anthropic-messages`, `google-generative-ai`, and `mistral-conversations`. Their example is an Ollama config at `localhost:11434`, which is where the illustrative Mac setup comes from.
+
+In that setup, the harness, the data, and the model are all local, and switching providers does not mean leaving the harness.
+
+**What the software can become.** With an MIT license and a plugin architecture that includes the core app, you can extend the harness without waiting for the vendor.
+
+One of Earendil's lead investors makes a similar case. Fred Wilson of USV [writes](https://www.usv.com/writing/earendil) that large companies adopt an "open stack" to pick models and manage token spend. TechCrunch calls harnesses "the key interfaces between people and AI models."
+
+There are adoption signals too, each from an interested party:
+
+- USV says Pi has over 128,000 GitHub stars.
+- Hanna told TechCrunch that Pi Durable is downloaded 2.4 million times a week.
+- Earendil's announcement lists Adobe, Coinbase, Cloudflare, DeepSeek, GitHub, HuggingFace, NVIDIA, OpenRouter, Salesforce, and Shopify among companies publicly integrating with or using Pi.
+
+## What you give up while it is an alpha
+
+Earendil's announcement and docs are candid about the costs.
+
+**There is no sandboxing.** "Agents run with full access to the machines they work on, the same yolo mode you know from the CLI." In the illustrative setup, that means the agent has full access to the same Mac that holds the conversations, files, and credentials you wanted to keep under your control.
+
+**There are no backups.** "Coming soon: backups can't be turned on yet." Your data lives on your machine, and Roam will not yet back it up for you.
+
+**There is no scheduling.**
+
+**It does not replace the terminal.** "Roam does not replace the Pi CLI... Roam does not yet offer a good terminal interface."
+
+**Platform support is uneven:**
+
+| Platform | Status |
+| --- | --- |
+| macOS | Desktop app and server; needs macOS 26.2 or later on Apple Silicon |
+| Linux | Server on x64 and arm64; no desktop app |
+| Windows | "experimental and behind the Mac app" |
+
+You are also the one running the server.
+
+## Where the company makes money
+
+Pi Roam is free and open source. Radius is Earendil's optional paid service, and TechCrunch calls it "a paid infrastructure service."
+
+Radius covers Roaming (remote access and sharing) and inference through a Radius gateway, with storage and compute to come eventually. Radius Roaming is free for all users during the public alpha.
+
+Earendil says you can skip it: "If you bring your own infrastructure, Pi Roam works without it." TechCrunch compares the business model to MongoDB.
+
+The funding gives this some runway. The $25M seed was led by USV, Accel, and Balderton, with angels including Tobi Lütke, Karri Saarinen, and Cal Henderson. Wilson notes that USV led the round in June, so the money predates the announcement. Earendil is a public benefit corporation founded in 2025 and based in Vienna.
+
+None of this guarantees how the split between the free and paid parts evolves. But the MIT license is on the code that exists today.
+
+## So what changes?
+
+Owning the harness changes who decides where your data sits, which model runs, and what the software does next. With Pi Roam, on paper, you make all three decisions.
+
+For now you also take on the risks a mature product would handle for you: agents with unrestricted access to the machine, no backups, and a server to keep running.
+
+That may be a fair trade for an experiment on a machine you can afford to have an agent roam freely. It is not necessarily a fair trade for a machine that holds things you cannot lose. The docs say "experimental," and that is the right way to treat it.
+
+More new models will keep arriving, and each time the harness decides how easily you can switch to one.
+
+If you want to follow how this layer develops, you can [subscribe to the newsletter](/subscribe).
