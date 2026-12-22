@@ -338,6 +338,38 @@ source ~/.zshrc
 echo $ANTHROPIC_API_KEY
 ```
 
+#### Optional: Automated Editorial Cover Images (OpenAI GPT Image API)
+
+After Neon approves an article in Phase 2.5, `scripts/pipeline-cover.py` can generate one unique 16:9 editorial cover under `public/images/blog/<slug>.webp` (reused for the article hero, Open Graph, Twitter Card, and `BlogPosting` JSON-LD). If `OPENAI_API_KEY` is unset or the API fails, the pipeline falls back cleanly to `/images/blog/default-blog.webp` and continues publishing text.
+
+**Configure `OPENAI_API_KEY` safely on the Mac Mini (never commit it or share it in chat):**
+
+Option A — macOS Keychain (recommended):
+```bash
+# Store once interactively in macOS Keychain (prompts without echoing)
+security add-generic-password -U -a "$USER" -s "tarekalaaddin-openai-api-key" -w
+
+# In your local launchd wrapper or mode-0600 .env.local loader:
+export OPENAI_API_KEY="$(security find-generic-password -a "$USER" -s "tarekalaaddin-openai-api-key" -w)"
+```
+
+Option B — mode-0600 local `.env.local` (already gitignored, sourced by Phase 0):
+```bash
+chmod 600 ~/projects/code/tarek-alaaddin/.env.local
+# Add OPENAI_API_KEY=... directly in your local editor (never commit this file).
+```
+
+Optional non-secret overrides (defaults shown):
+- `BLOG_COVER_ENABLED=true` (set `false` to disable cover generation without removing the key)
+- `BLOG_COVER_IMAGE_MODEL=gpt-image-2.6-flare` (configurable OpenAI GPT Image model ID)
+- `BLOG_COVER_IMAGE_SIZE=1536x864` (16:9 landscape; multiples of 16)
+- `BLOG_COVER_IMAGE_QUALITY=medium` (`low`, `medium`, `high`, or `auto`)
+- `BLOG_COVER_IMAGE_FORMAT=webp` (`webp` or `jpeg`)
+- `BLOG_COVER_IMAGE_COMPRESSION=82` (`1`–`100`)
+- `BLOG_COVER_TIMEOUT_SECONDS=90` (`5`–`180`)
+
+**Cost note:** At `gpt-image-2.6-flare` medium quality (`1536x864` WebP), OpenAI token billing ($5/1M text input, $30/1M image output) is roughly **$0.041–$0.05 per cover** (~$2.50–$3.00/month at 2 posts/day). Single-attempt only (no automatic retries), and `scripts/pipeline-editorial.py` strips `OPENAI_API_KEY` before launching Fable or Neon.
+
 ### Step 7: Install Chrome + Claude in Chrome Extension
 
 1. Download and install [Google Chrome](https://www.google.com/chrome/)

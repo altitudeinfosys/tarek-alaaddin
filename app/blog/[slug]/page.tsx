@@ -13,10 +13,12 @@ import rehypeHighlight from 'rehype-highlight'
 import rehypeSlug from 'rehype-slug'
 import rehypeAutolinkHeadings from 'rehype-autolink-headings'
 import Link from 'next/link'
+import Image from 'next/image'
 import { categoryLabel } from '@/lib/categories'
 import { BlogPostingSchema, BreadcrumbSchema } from '@/components/JsonLd'
 import { absoluteUrl } from '@/lib/site'
 import { categoryGroup } from '@/lib/categories'
+import { resolveCoverAlt, resolveLocalBlogCover } from '@/lib/blog-cover'
 
 const TITLE_SUFFIX = ' | Tarek Alaaddin'
 
@@ -39,6 +41,9 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
   }
 
   const url = absoluteUrl(`/blog/${params.slug}`)
+  const coverImage = resolveLocalBlogCover(post.image)
+  const coverAlt = resolveCoverAlt(post.title, post.imageAlt)
+  const coverUrl = coverImage ? absoluteUrl(coverImage) : undefined
 
   return {
     // Append the name only when the full title still fits in a search result (~70 chars)
@@ -59,11 +64,15 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
       ...(post.updated ? { modifiedTime: post.updated } : {}),
       authors: ['Tarek Alaaddin'],
       tags: post.tags,
+      ...(coverUrl
+        ? { images: [{ url: coverUrl, width: 1536, height: 864, alt: coverAlt }] }
+        : {}),
     },
     twitter: {
       card: 'summary_large_image',
       title: post.title,
       description: post.description,
+      ...(coverUrl ? { images: [{ url: coverUrl, alt: coverAlt }] } : {}),
     },
   }
 }
@@ -100,6 +109,9 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
 
   const relatedPosts = getRelatedPosts(post)
   const group = categoryGroup(post.category)
+  const coverImage = resolveLocalBlogCover(post.image)
+  const coverAlt = resolveCoverAlt(post.title, post.imageAlt)
+  const coverUrl = coverImage ? absoluteUrl(coverImage) : undefined
 
   return (
     <div className="bg-paper min-h-screen">
@@ -111,6 +123,7 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
         updated={post.updated}
         tags={post.tags}
         category={post.category}
+        image={coverUrl}
       />
       <BreadcrumbSchema
         items={[
@@ -161,6 +174,22 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
             </ul>
           )}
         </header>
+
+        {coverImage && (
+          <figure className="mb-10">
+            <div className="overflow-hidden rounded-lg border border-rule bg-paper">
+              <Image
+                src={coverImage}
+                alt={coverAlt}
+                width={1536}
+                height={864}
+                priority
+                sizes="(max-width: 768px) 100vw, 736px"
+                className="w-full h-auto"
+              />
+            </div>
+          </figure>
+        )}
 
         {/* Content */}
         <div className="prose md:prose-lg max-w-none prose-headings:font-display prose-headings:tracking-[-0.02em] [&_:is(h2,h3,h4)>a]:font-medium [&_:is(h2,h3,h4)>a]:text-inherit [&_:is(h2,h3,h4)>a]:no-underline hover:[&_:is(h2,h3,h4)>a]:underline">

@@ -10,6 +10,7 @@ export interface BlogPost {
   category: 'ai' | 'productivity' | 'development'
   tags: string[]
   image?: string
+  imageAlt?: string
   published: boolean
   featured: boolean
   content: string
@@ -25,5 +26,6 @@ export interface BlogPostMeta {
   category: 'ai' | 'productivity' | 'development'
   tags: string[]
   image?: string
+  imageAlt?: string
   featured: boolean
 }
