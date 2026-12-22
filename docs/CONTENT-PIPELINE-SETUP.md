@@ -338,6 +338,46 @@ source ~/.zshrc
 echo $ANTHROPIC_API_KEY
 ```
 
+#### Optional: Automated Editorial Cover Images (OpenAI GPT Image API)
+
+After Neon approves an article in Phase 2.5, `scripts/pipeline-cover.py` can generate one unique 16:9 editorial cover under `public/images/blog/<slug>.webp` (reused for the article hero, Open Graph, Twitter Card, and `BlogPosting` JSON-LD). If `OPENAI_API_KEY` is unset or generation fails, the pipeline leaves the legacy `/images/blog/default-blog.webp` frontmatter placeholder unchanged — which renders **no hero image and keeps the existing dynamic `/blog/[slug]/opengraph-image` social card** — and continues publishing text.
+
+**Configure `OPENAI_API_KEY` safely on the Mac Mini (never commit it or share it in chat):**
+
+Option A — macOS Keychain (recommended; scoped only to cover generation):
+```bash
+# Store once interactively in macOS Keychain (prompts without echoing)
+security add-generic-password -U -a "$USER" -s "tarekalaaddin-openai-api-key" -w
+
+# Pass only to cover generation (do not export globally to unrelated model CLIs):
+OPENAI_API_KEY="$(security find-generic-password -a "$USER" -s "tarekalaaddin-openai-api-key" -w)" \
+  python3 scripts/pipeline-cover.py generate "$RUN_DIR" "$SLUG"
+```
+
+Option B — mode-0600 local `.env.local` (already gitignored; parsed selectively via `--env-file`):
+```bash
+chmod 600 ~/projects/code/tarek-alaaddin/.env.local
+# Add OPENAI_API_KEY=... directly in your local editor (never commit this file).
+# Phase 2.5 runs:
+python3 scripts/pipeline-cover.py generate "$RUN_DIR" "$SLUG" \
+  --env-file ~/projects/code/tarek-alaaddin/.env.local
+```
+`--env-file` reads only `OPENAI_API_KEY` and the allowlisted `BLOG_COVER_*` keys below; unrelated secrets in `.env.local` (`NOTION_TOKEN`, `DATABASE_URL`, `RESEND_API_KEY`, etc.) are never loaded or exported to model CLIs.
+
+Optional non-secret overrides (defaults shown):
+- `BLOG_COVER_ENABLED=true` (set `false` to disable cover generation without removing the key)
+- `BLOG_COVER_IMAGE_MODEL=gpt-image-2.6-flare` (configurable OpenAI GPT Image model ID)
+- `BLOG_COVER_IMAGE_SIZE=1536x864` (strict 16:9 widescreen, multiples of 16, e.g. `1280x720`, `1536x864`, `1792x1008`)
+- `BLOG_COVER_IMAGE_QUALITY=medium` (`low`, `medium`, `high`, or `auto`)
+- `BLOG_COVER_IMAGE_FORMAT=webp` (`webp` or `jpeg`)
+- `BLOG_COVER_IMAGE_COMPRESSION=82` (`1`–`100`)
+- `BLOG_COVER_TIMEOUT_SECONDS=90` (`5`–`180`)
+
+**Pricing & reliability notes:**
+- **Confirmed official token rates (`gpt-image-2.6-flare` / `gpt-image-2.6-sunburst`):** $5.00 per 1M text input tokens and $30.00 per 1M image output tokens.
+- **Unverified per-cover estimate:** OpenAI's documentation provides an interactive calculator rather than a fixed per-image table for GPT Image 2.6; typical medium-quality 16:9 covers are estimated at ~$0.04–$0.05 each (~$2.50–$3.00/month at 2 posts/day), to be verified from the sanitized `usage` token counts in `$RUN_DIR/cover-status.json` during the manual no-publish dry-run.
+- **Single-attempt / crash safety:** `pipeline-cover.py` persists an `attempt_started` marker in `$RUN_DIR/cover-status.json` before issuing the HTTPS POST to `https://api.openai.com/v1/images/generations` (no retries, no redirects, no arbitrary API hosts). If interrupted mid-request, retrying the same `$RUN_DIR` falls back without sending a second billed request; if interrupted mid-write between `candidate.mdx` and `review.json`, re-running `generate` restores exact Neon-approved bytes only if `candidate.mdx.editorial` matches `review.json`'s SHA-256 (otherwise fails closed — discard the run directory and start a fresh run).
+
 ### Step 7: Install Chrome + Claude in Chrome Extension
 
 1. Download and install [Google Chrome](https://www.google.com/chrome/)

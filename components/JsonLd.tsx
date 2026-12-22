@@ -73,6 +73,7 @@ interface BlogPostingSchemaProps {
   updated?: string
   tags: string[]
   category: string
+  image?: string
 }
 
 export function BlogPostingSchema({
@@ -83,6 +84,7 @@ export function BlogPostingSchema({
   updated,
   tags,
   category,
+  image,
 }: BlogPostingSchemaProps) {
   return (
     <JsonLd
@@ -92,7 +94,7 @@ export function BlogPostingSchema({
         headline: title,
         description,
         url: absoluteUrl(`/blog/${slug}`),
-        image: absoluteUrl(`/blog/${slug}/opengraph-image`),
+        image: image || absoluteUrl(`/blog/${slug}/opengraph-image`),
         datePublished: date,
         dateModified: updated || date,
         articleSection: category,

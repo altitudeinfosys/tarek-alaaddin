@@ -29,3 +29,13 @@ independently determine truth. If the bytes change, stop before staging; do not 
 A clear public-content hold exits 3 and can use the existing single scheduled fallback.
 Malformed output, missing sources, privacy ambiguity and other technical failures stop
 the slot without falling back. No stand-in model or extra review loop.
+
+After Neon passes and `review.json` is emitted, `scripts/pipeline-cover.py` may generate one
+16:9 editorial cover image using only the verified public frontmatter metadata (`title`,
+`description`, `category`, `tags`). When a cover succeeds, only `image` and deterministic
+title-derived `imageAlt` frontmatter lines change, and `review.json` records SHA-256 hashes
+for the final MDX, the reversible original `editorial_sha256`, and the image `asset_sha256`
+so `pipeline-gate.py` verifies zero prose drift within the private `review.json` trust
+boundary. Any cover error, network reset, timeout, or missing credential falls back cleanly
+(leaving the post with no hero cover and the existing dynamic `/blog/[slug]/opengraph-image`
+social card) without blocking publication.

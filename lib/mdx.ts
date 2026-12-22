@@ -44,6 +44,7 @@ export function getPostBySlug(slug: string): BlogPost | null {
       category: data.category || 'development',
       tags: data.tags || [],
       image: data.image,
+      imageAlt: typeof data.imageAlt === 'string' && data.imageAlt.trim() ? data.imageAlt.trim() : undefined,
       published: data.published !== false, // default to true
       featured: data.featured || false,
       content,
@@ -77,6 +78,7 @@ export function getAllPosts(): BlogPostMeta[] {
       category: post.category,
       tags: post.tags,
       image: post.image,
+      imageAlt: post.imageAlt,
       featured: post.featured,
     })
   }

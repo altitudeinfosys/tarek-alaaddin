@@ -18,7 +18,7 @@ there, and topics added directly in Notion still work exactly as before.
 
 ## Dry Run Mode
 
-If invoked with `dry-run`, run `python3 -B -m unittest discover -s tests -p test_pipeline_gate.py`
+If invoked with `dry-run`, run `python3 -B -m unittest discover -s tests -p 'test_pipeline_*.py'`
 from the checkout root and then STOP before Phase 0. Use synthetic fixtures only. No external
 providers, production data, network, Git push, PR, social, or queue/tag changes.
 
@@ -96,7 +96,7 @@ an override, keep status and results in the local log instead of any queue mutat
    source /Users/tarekalaaddin/projects/code/tarek-alaaddin/.env.local
    export NOTION_TOKEN
    ```
-   The editorial subprocesses use their desktop CLI login; the runner does not inherit these secret variables.
+   Do **not** export `OPENAI_API_KEY` or other `.env.local` secrets globally in Phase 0. The editorial subprocesses (`claude` and `agy`) use their desktop CLI login, and `scripts/pipeline-editorial.py` scrubs secret environment variables. In Phase 2.5, `scripts/pipeline-cover.py generate` reads only `OPENAI_API_KEY` and optional `BLOG_COVER_*` settings via `--env-file` (or an already-exported Keychain `OPENAI_API_KEY`). Missing/failing cover generation falls back gracefully (no hero cover rendered; existing dynamic `/blog/[slug]/opengraph-image` social card stays active).
 
 2. **Verify Notion API access** — read `references/notion-api.md` for curl patterns:
    ```bash
@@ -234,8 +234,29 @@ article in one pass using the primary-source evidence from Phase 1.5. No separat
 with a new mode-0700 directory outside the checkout. The brief contains only locally screened
 public-safe context and research evidence, slug, and front matter requirements. Never provide
 the raw private note, credentials, or other queue items. The runner writes `candidate.mdx`
-and `review.json` privately on success; use the report as `GATE_REPORT`. Copy the approved bytes
-to the new `content/blog/SLUG.mdx` for the build. If any bytes change, stop before staging;
+and `review.json` privately on success; use the report as `GATE_REPORT`. Next, run the
+post-verification editorial cover generator and installer using the validated slug:
+```bash
+python3 scripts/pipeline-cover.py generate "$RUN_DIR" "$SLUG" --env-file /Users/tarekalaaddin/projects/code/tarek-alaaddin/.env.local &&
+python3 scripts/pipeline-cover.py install "$RUN_DIR" "$SLUG"
+```
+`pipeline-cover.py generate` validates the editorial gate first, reads only `OPENAI_API_KEY`
+and optional `BLOG_COVER_*` keys (never exposing unrelated `.env.local` secrets), uses only
+the final public-safe frontmatter metadata (`title`, `description`, `category`, `tags`) from
+`candidate.mdx`, persists an `attempt_started` marker before the single OpenAI HTTPS request
+(no retries, strict 16:9 exact-dimension check, no text by default), updates only `image` and
+deterministic title-derived `imageAlt`, and records SHA-256 hashes for the final MDX,
+reversible original editorial MDX, and image asset in `review.json`. On missing
+`OPENAI_API_KEY`, quota, provider/network/reset failure, timeout, invalid/mismatched image,
+existing slug asset, or invalid metadata, it records a sanitized fallback status in
+`$RUN_DIR/cover-status.json`, leaves `candidate.mdx` and `review.json` unchanged (no hero
+cover rendered; existing dynamic `/blog/[slug]/opengraph-image` card stays active), and exits
+0 so text publication continues unchanged. If killed mid-write between `candidate.mdx` and
+`review.json`, re-running `generate` restores exact Neon-approved bytes only when their
+SHA-256 matches `review.json` (otherwise fails closed). `pipeline-cover.py install`
+re-validates the report and copies the approved `candidate.mdx` to `content/blog/$SLUG.mdx`
+(and the verified cover to `public/images/blog/$SLUG.<ext>` when generated) without
+overwriting any existing tracked or differing files. If any bytes change afterward, stop before staging;
 do not rerun the model lanes or repair the changed candidate in this slot. Missing lane, private input/output, failed
 check, stale digest, or unresolved findings means stop before staging. For a scheduled run only, an exit code 3 from pipeline-editorial.py is a pre-publication
 substantive hold: record `failed` with a safe reason (no note text or raw checker findings)
@@ -265,6 +286,9 @@ The local gate report must bind approval to the exact MDX; no build-time copy fi
     python3 scripts/pipeline-gate.py push "$SLUG" "$GATE_REPORT" &&
     git push -u origin "blog/$SLUG"
     ```
+    `pipeline-gate.py stage` and `push` validate the exact MDX bytes, the reversible
+    editorial binding, and (when generated) the exact cover image asset under
+    `public/images/blog/$SLUG.<ext>`, staging and verifying both in the single blog commit.
     Only after every command succeeds, create the PR with a public-safe check summary.
     Otherwise mark `failed` and stop. Recheck the approved PR head before merging; stop
     if it has changed. Do not force-push or overwrite an existing slug.
@@ -393,6 +417,7 @@ All failure actions are designed to self-resolve without user intervention:
 | Logged into X | Phase 5 | Skip X, record `LOGIN EXPIRED: X` in Notion Notes, continue to LinkedIn |
 | Logged into LinkedIn | Phase 6 | Skip LinkedIn, record `LOGIN EXPIRED: LinkedIn` in Notion Notes, continue |
 | Neon source check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or allow the runner one scoped repair and a fresh pass; do not retry externally |
+| Cover image generation unavailable, timed out, invalid, or slug asset exists | Phase 2.5 | Log sanitized status only, fall back cleanly (no hero cover; dynamic OG card), continue text publication |
 | Exact approved article not live | Phases 4–6 | Hold social publishing; record safe failure and stop |
 | Browser backend unavailable | Phase 0 | Skip social posting phases (5-6), mark `generated` |
 
