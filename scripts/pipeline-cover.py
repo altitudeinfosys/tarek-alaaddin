@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Generate a verified editorial cover image after Neon approves an article.
+"""Generate a verified 16:9 editorial cover image after Neon approves an article.
 
 Runs strictly after scripts/pipeline-editorial.py passes. Uses only the final
 public-safe frontmatter metadata (title, description, category, tags) to call
-the OpenAI Images API once, validates the resulting WebP/JPEG asset, updates
-only `image` and `imageAlt` frontmatter lines, and cryptographically binds the
-cover asset and reversible transform in review.json.
+the OpenAI Images API at most once per run directory, validates the resulting
+16:9 WebP/JPEG asset, updates only `image` and `imageAlt` frontmatter lines,
+and records SHA-256 hashes (for the final MDX, reversible original editorial
+MDX, and image asset) in review.json.
 
-Falls back gracefully to the existing default cover on missing config, quota,
-provider/network failure, timeout, invalid image, existing slug asset, or
-invalid content without modifying the approved candidate prose or failing text
-publication. Never logs prompts or secrets.
+Falls back gracefully without modifying approved prose or blocking text
+publication on missing config, quota, provider/network failure, timeout,
+invalid image, existing slug asset, or invalid content. Never logs prompts or
+secrets.
 """
 import argparse
 import base64
 import binascii
 import hashlib
+import http.client
 import json
 import os
 import re
 import runpy
+import socket
 import subprocess
 import sys
 import tempfile
@@ -44,6 +47,18 @@ MAX_PIXELS = 8_294_400
 MAX_EDGE = 3840
 DISABLED_VALUES = {"0", "false", "no", "off"}
 COVER_EXTENSIONS = ("webp", "jpg", "jpeg", "png")
+# Only these keys may be read from an optional --env-file; unrelated secrets
+# (NOTION_TOKEN, DATABASE_URL, RESEND_API_KEY, etc.) are never loaded.
+ENV_FILE_ALLOWLIST = {
+    "OPENAI_API_KEY",
+    "BLOG_COVER_ENABLED",
+    "BLOG_COVER_IMAGE_MODEL",
+    "BLOG_COVER_IMAGE_SIZE",
+    "BLOG_COVER_IMAGE_QUALITY",
+    "BLOG_COVER_IMAGE_FORMAT",
+    "BLOG_COVER_IMAGE_COMPRESSION",
+    "BLOG_COVER_TIMEOUT_SECONDS",
+}
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -121,6 +136,16 @@ def _parse_yaml_list(raw):
     return [_parse_yaml_scalar(p) for p in parts if _parse_yaml_scalar(p)]
 
 
+def _sanitize_text(value, *, max_len):
+    if not isinstance(value, str):
+        return ""
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", value)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) > max_len:
+        cleaned = cleaned[:max_len].rstrip(" ,;:-")
+    return cleaned
+
+
 def extract_public_metadata(draft_bytes):
     match = re.match(rb"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", draft_bytes, re.S)
     require(match is not None, "Missing article front matter")
@@ -162,16 +187,6 @@ def extract_public_metadata(draft_bytes):
     }
 
 
-def _sanitize_text(value, *, max_len):
-    if not isinstance(value, str):
-        return ""
-    cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", value)
-    cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    if len(cleaned) > max_len:
-        cleaned = cleaned[:max_len].rstrip(" ,;:-")
-    return cleaned
-
-
 def build_alt_text(title):
     clean_title = _sanitize_text(title, max_len=140).strip('"\'')
     require(bool(clean_title), "Missing title for alt text")
@@ -209,26 +224,79 @@ def _validate_size(size):
         raise ValueError("Cover dimensions must be multiples of 16")
     if w <= h or w > MAX_EDGE or h > MAX_EDGE:
         raise ValueError("Cover size must be landscape within API edge limits")
+    if w * 9 != h * 16:
+        raise ValueError("Cover size must be exact 16:9 widescreen")
     pixels = w * h
     if not (MIN_PIXELS <= pixels <= MAX_PIXELS):
         raise ValueError("Cover pixel count out of API bounds")
-    ratio = w / h
-    if not (1 / 3 <= ratio <= 3.0):
-        raise ValueError("Cover aspect ratio out of API bounds")
-    return f"{w}x{h}"
+    return f"{w}x{h}", (w, h)
 
 
 def _validate_api_base(api_base):
     parsed = urlsplit(api_base)
-    if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
-        return api_base.rstrip("/")
-    if parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"):
-        return api_base.rstrip("/")
-    raise ValueError("API base URL must use HTTPS")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("API base URL must not contain credentials, query, or fragment")
+    path = parsed.path.rstrip("/")
+    if path != "/v1":
+        raise ValueError("API base URL path must be /v1")
+    if parsed.scheme == "https" and parsed.hostname == "api.openai.com" and parsed.port in (None, 443):
+        return "https://api.openai.com/v1"
+    if parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost", "::1"):
+        host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+        port = f":{parsed.port}" if parsed.port else ""
+        return f"http://{host}{port}/v1"
+    raise ValueError("API base URL must be https://api.openai.com/v1 or loopback mock")
 
 
-def load_config(env=None):
-    source = os.environ if env is None else env
+def load_allowlisted_env_file(env_file):
+    """Parse only OPENAI_API_KEY and non-URL BLOG_COVER_* keys from a local .env file."""
+    path = Path(env_file)
+    if not path.exists():
+        return {}
+    require(path.is_file() and not path.is_symlink(), "Env file must be a regular non-symlink file")
+    values = {}
+    for raw_line in path.read_text("utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        if "=" not in line:
+            continue
+        key, raw_val = line.split("=", 1)
+        key = key.strip()
+        if key not in ENV_FILE_ALLOWLIST:
+            continue
+        val = raw_val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+            if val[0] == '"':
+                try:
+                    val = json.loads(val)
+                except json.JSONDecodeError:
+                    val = val[1:-1]
+            else:
+                val = val[1:-1]
+        elif "#" in val:
+            val = re.split(r"\s+#", val, maxsplit=1)[0].strip()
+        values[key] = val
+    return values
+
+
+def _merge_env(env=None, env_file=None):
+    merged = dict(os.environ if env is None else env)
+    if env_file is not None:
+        file_values = load_allowlisted_env_file(env_file)
+        for key, value in file_values.items():
+            if not merged.get(key, "").strip():
+                merged[key] = value
+    return merged
+
+
+def load_config(env=None, env_file=None):
+    try:
+        source = _merge_env(env=env, env_file=env_file)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None, "invalid_config"
     enabled_raw = source.get("BLOG_COVER_ENABLED", "true").strip().lower()
     if enabled_raw in DISABLED_VALUES:
         return None, "disabled"
@@ -245,7 +313,7 @@ def load_config(env=None):
     if fmt not in ALLOWED_FORMATS:
         return None, "invalid_config"
     try:
-        size = _validate_size(source.get("BLOG_COVER_IMAGE_SIZE", DEFAULT_SIZE).strip())
+        size_str, dims = _validate_size(source.get("BLOG_COVER_IMAGE_SIZE", DEFAULT_SIZE).strip())
         compression = int(source.get("BLOG_COVER_IMAGE_COMPRESSION", str(DEFAULT_COMPRESSION)).strip())
         timeout = int(source.get("BLOG_COVER_TIMEOUT_SECONDS", str(DEFAULT_TIMEOUT_SECONDS)).strip())
         api_base = _validate_api_base(source.get("BLOG_COVER_API_BASE", DEFAULT_API_BASE).strip())
@@ -256,7 +324,8 @@ def load_config(env=None):
     return {
         "api_key": api_key,
         "model": model,
-        "size": size,
+        "size": size_str,
+        "dimensions": dims,
         "quality": quality,
         "format": fmt,
         "ext": ALLOWED_FORMATS[fmt],
@@ -324,6 +393,7 @@ def _call_openai_images(config, prompt):
     try:
         with opener.open(request, timeout=config["timeout"]) as response:
             status_code = response.status
+            content_length = response.headers.get("Content-Length")
             raw = response.read(8_000_000)
     except HTTPError as err:
         duration_ms = int((time.monotonic() - started) * 1000)
@@ -332,17 +402,22 @@ def _call_openai_images(config, prompt):
         if err.code in (401, 403):
             return None, {"reason": "auth_error", "http_status": err.code, "duration_ms": duration_ms}
         return None, {"reason": "api_error", "http_status": err.code, "duration_ms": duration_ms}
-    except TimeoutError:
+    except (TimeoutError, socket.timeout):
         duration_ms = int((time.monotonic() - started) * 1000)
         return None, {"reason": "timeout", "duration_ms": duration_ms}
     except URLError as err:
         duration_ms = int((time.monotonic() - started) * 1000)
-        if isinstance(getattr(err, "reason", None), TimeoutError):
+        if isinstance(getattr(err, "reason", None), (TimeoutError, socket.timeout)):
             return None, {"reason": "timeout", "duration_ms": duration_ms}
+        return None, {"reason": "network_error", "duration_ms": duration_ms}
+    except (http.client.HTTPException, OSError):
+        duration_ms = int((time.monotonic() - started) * 1000)
         return None, {"reason": "network_error", "duration_ms": duration_ms}
     duration_ms = int((time.monotonic() - started) * 1000)
     if status_code != 200:
         return None, {"reason": "api_error", "http_status": status_code, "duration_ms": duration_ms}
+    if content_length is not None and content_length.strip().isdigit() and len(raw) < int(content_length.strip()):
+        return None, {"reason": "network_error", "http_status": status_code, "duration_ms": duration_ms}
     try:
         parsed = json.loads(raw.decode("utf-8"))
         items = parsed.get("data")
@@ -360,18 +435,26 @@ def _call_openai_images(config, prompt):
     }, None
 
 
+def _write_status_file(directory, status_obj):
+    _atomic_write_private(
+        directory / "cover-status.json",
+        (json.dumps(status_obj, indent=2) + "\n").encode("utf-8"),
+    )
+
+
 def _record_status(directory, status_obj):
-    _atomic_write_private(directory / "cover-status.json", (json.dumps(status_obj, indent=2) + "\n").encode("utf-8"))
+    _write_status_file(directory, status_obj)
     print(json.dumps(status_obj, separators=(",", ":")))
     return status_obj
 
 
-def generate(run_dir, slug, *, repo_root=ROOT, env=None):
+def generate(run_dir, slug, *, repo_root=ROOT, env=None, env_file=None):
     gate = _load_gate()
     directory = _check_run_dir(run_dir)
     _check_slug(slug)
     candidate_path = directory / "candidate.mdx"
     review_path = directory / "review.json"
+    backup_path = directory / "candidate.mdx.editorial"
     require(candidate_path.is_file() and not candidate_path.is_symlink(),
             "Missing approved candidate.mdx")
     require(review_path.is_file() and not review_path.is_symlink(),
@@ -402,16 +485,37 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None):
         print(json.dumps(status, separators=(",", ":")))
         return status
 
-    # Always fail closed if the editorial gate did not pass before touching cover logic.
-    editorial_digest = gate["validate"](draft_bytes, report)
+    # Safe fail-closed recovery if a previous run crashed between writing candidate.mdx
+    # and review.json: only restore bytes whose SHA-256 matches review.json and pass gate.
+    try:
+        editorial_digest = gate["validate"](draft_bytes, report)
+    except ValueError:
+        if backup_path.is_file() and not backup_path.is_symlink():
+            backup_bytes = backup_path.read_bytes()
+            gate["validate"](backup_bytes, report)
+            _atomic_write_private(candidate_path, backup_bytes)
+            return _record_status(directory, {
+                "status": "fallback",
+                "reason": "interrupted_write_recovered",
+                "reused": True,
+                "slug": slug,
+            })
+        raise
 
-    # Idempotency check across retries when an earlier attempt already fell back.
+    # Idempotency check across retries when an earlier attempt started or fell back.
     status_path = directory / "cover-status.json"
     if status_path.is_file() and not status_path.is_symlink():
         try:
             prior = json.loads(status_path.read_text("utf-8"))
         except (OSError, json.JSONDecodeError):
             prior = {}
+        if prior.get("status") == "attempt_started":
+            return _record_status(directory, {
+                "status": "fallback",
+                "reason": "interrupted_attempt",
+                "reused": True,
+                "slug": slug,
+            })
         reused_fallback = {
             "status": "fallback",
             "reason": prior.get("reason") or "already_attempted",
@@ -428,7 +532,7 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None):
             "slug": slug,
         })
 
-    config, config_reason = load_config(env=env)
+    config, config_reason = load_config(env=env, env_file=env_file)
     if config_reason is not None:
         return _record_status(directory, {
             "status": "fallback",
@@ -436,6 +540,8 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None):
             "slug": slug,
         })
 
+    public_path = gate["cover_public_path"](slug, config["format"])
+    asset_rel = gate["cover_asset_relpath"](slug, config["format"])
     try:
         meta = extract_public_metadata(draft_bytes)
         if not meta["title"] or not meta["description"]:
@@ -444,7 +550,15 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None):
                 "reason": "invalid_content",
                 "slug": slug,
             })
-        alt_text = build_alt_text(meta["title"])
+        alt_text = gate["expected_cover_alt"](draft_bytes)
+        # Validate reversible front matter edit BEFORE any billed API request.
+        preview_mdx, preview_diff = gate["apply_cover_frontmatter"](draft_bytes, public_path, alt_text)
+        reconstructed = gate["reverse_cover_frontmatter"](preview_mdx, {
+            "image": public_path,
+            "image_alt": alt_text,
+            **preview_diff,
+        })
+        require(reconstructed == draft_bytes, "Front matter cover transform not reversible")
         prompt = build_cover_prompt(meta)
     except ValueError:
         return _record_status(directory, {
@@ -452,6 +566,18 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None):
             "reason": "invalid_content",
             "slug": slug,
         })
+
+    # Persist attempt_started BEFORE sending the paid HTTP request so any crash or
+    # kill mid-flight will not send a duplicate billed request on retry.
+    _write_status_file(directory, {
+        "status": "attempt_started",
+        "reason": "in_progress",
+        "slug": slug,
+        "model": config["model"],
+        "quality": config["quality"],
+        "size": config["size"],
+        "format": config["format"],
+    })
 
     result, err = _call_openai_images(config, prompt)
     if err is not None:
@@ -468,7 +594,9 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None):
     image_bytes = result["image_bytes"]
     try:
         actual_fmt, width, height = gate["validate_image_bytes"](
-            image_bytes, expected_format=config["format"]
+            image_bytes,
+            expected_format=config["format"],
+            expected_size=config["dimensions"],
         )
     except ValueError:
         return _record_status(directory, {
@@ -483,21 +611,7 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None):
             "duration_ms": result["duration_ms"],
         })
 
-    public_path = gate["cover_public_path"](slug, actual_fmt)
-    asset_rel = gate["cover_asset_relpath"](slug, actual_fmt)
-    try:
-        updated_mdx, fm_diff = gate["apply_cover_frontmatter"](draft_bytes, public_path, alt_text)
-    except ValueError:
-        return _record_status(directory, {
-            "status": "fallback",
-            "reason": "invalid_content",
-            "slug": slug,
-            "model": config["model"],
-            "quality": config["quality"],
-            "size": config["size"],
-            "format": actual_fmt,
-        })
-
+    updated_mdx, fm_diff = preview_mdx, preview_diff
     updated_report = dict(report)
     updated_report["sha256"] = hashlib.sha256(updated_mdx).hexdigest()
     updated_report["cover"] = {
@@ -523,6 +637,7 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None):
 
     cover_file = directory / f"cover.{ALLOWED_FORMATS[actual_fmt]}"
     _atomic_write_private(cover_file, image_bytes)
+    _atomic_write_private(backup_path, draft_bytes)
     _atomic_write_private(candidate_path, updated_mdx)
     _atomic_write_private(review_path, (json.dumps(updated_report, indent=2) + "\n").encode("utf-8"))
 
@@ -624,13 +739,17 @@ def install(run_dir, slug, *, repo_root=ROOT):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("generate", "install"):
-        sp = sub.add_parser(name)
-        sp.add_argument("run_dir", type=Path)
-        sp.add_argument("slug")
+    gen = sub.add_parser("generate")
+    gen.add_argument("run_dir", type=Path)
+    gen.add_argument("slug")
+    gen.add_argument("--env-file", type=Path, default=None,
+                     help="Optional local .env file from which only OPENAI_API_KEY and BLOG_COVER_* keys are read")
+    inst = sub.add_parser("install")
+    inst.add_argument("run_dir", type=Path)
+    inst.add_argument("slug")
     args = parser.parse_args()
     if args.command == "generate":
-        generate(args.run_dir, args.slug)
+        generate(args.run_dir, args.slug, env_file=args.env_file)
     else:
         info = install(args.run_dir, args.slug)
         print(json.dumps(info, separators=(",", ":")))

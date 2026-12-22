@@ -6,13 +6,14 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 GATE_PATH = SCRIPTS / "pipeline-gate.py"
@@ -46,26 +47,36 @@ SYNTHETIC_MDX = (
 )
 
 
-def make_valid_webp(width=1536, height=864, payload_pad=1200):
-    """Build a valid synthetic WebP (VP8X) binary with exact dimensions."""
-    flags_and_reserved = b"\x00\x00\x00\x00"
-    w_bytes = (width - 1).to_bytes(3, "little")
-    h_bytes = (height - 1).to_bytes(3, "little")
-    vp8x = b"VP8X" + struct.pack("<I", 10) + flags_and_reserved + w_bytes + h_bytes
-    pad = b"\x00" * (payload_pad + (payload_pad % 2))
-    vp8_chunk = b"VP8 " + struct.pack("<I", len(pad)) + pad
+def make_valid_webp(width=1536, height=864, payload_pad=1200, *, animated=False, zero_payload=False):
+    """Build a valid synthetic WebP (VP8X + VP8 keyframe) binary with exact dimensions."""
+    flags = 0x02 if animated else 0x00
+    vp8x_payload = bytes([flags, 0, 0, 0]) + (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
+    vp8x = b"VP8X" + struct.pack("<I", 10) + vp8x_payload
+
+    frame_header = bytes([0x10, 0x00, 0x00]) + b"\x9d\x01\x2a" + struct.pack("<HH", width, height)
+    if zero_payload:
+        bitstream = b"\x00" * payload_pad
+    else:
+        bitstream = bytes((i * 31 + 17) & 0xFF for i in range(payload_pad))
+    vp8_payload = frame_header + bitstream
+    vp8_pad = b"\x00" if len(vp8_payload) % 2 else b""
+    vp8_chunk = b"VP8 " + struct.pack("<I", len(vp8_payload)) + vp8_payload + vp8_pad
+
     body = b"WEBP" + vp8x + vp8_chunk
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
-def make_valid_jpeg(width=1536, height=1024, payload_pad=1200):
-    """Build a valid synthetic JPEG (SOF0) binary with exact dimensions."""
-    # SOF0 segment: length (11) + precision (8) + height + width + components (1) + comp spec (3)
+def make_valid_jpeg(width=1280, height=720, payload_pad=1200, *, include_sos=True):
+    """Build a valid synthetic JPEG (SOF0 + SOS + scan data + EOI) binary."""
     sof0_payload = struct.pack(">BHHBBBB", 8, height, width, 1, 1, 0x11, 0)
     sof0 = b"\xff\xc0" + struct.pack(">H", len(sof0_payload) + 2) + sof0_payload
-    com_data = b"S" * payload_pad
-    com = b"\xff\xfe" + struct.pack(">H", len(com_data) + 2) + com_data
-    return b"\xff\xd8" + sof0 + com + b"\xff\xd9"
+    if not include_sos:
+        com_data = bytes((i * 13) & 0xFE for i in range(payload_pad))
+        com = b"\xff\xfe" + struct.pack(">H", len(com_data) + 2) + com_data
+        return b"\xff\xd8" + sof0 + com + b"\xff\xd9"
+    sos = b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00"
+    scan_data = bytes(((i * 19 + 7) % 250) + 1 for i in range(payload_pad))
+    return b"\xff\xd8" + sof0 + sos + scan_data + b"\xff\xd9"
 
 
 def make_report(draft=SYNTHETIC_MDX):
@@ -137,6 +148,70 @@ class MockOpenAIServer:
     def __exit__(self, *exc):
         self.server.shutdown()
         self.server.server_close()
+
+
+class RawFaultSocketServer:
+    """Loopback TCP server that injects raw HTTP/socket faults (reset, EOF, bad status, truncated body)."""
+
+    def __init__(self, mode):
+        self.mode = mode
+        self.connections = 0
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        self.sock.listen(5)
+        self.sock.settimeout(0.2)
+        self._stop = threading.Event()
+        self.thread = threading.Thread(target=self._serve, daemon=True)
+
+    @property
+    def base_url(self):
+        return f"http://127.0.0.1:{self.port}/v1"
+
+    def _serve(self):
+        while not self._stop.is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            self.connections += 1
+            try:
+                conn.settimeout(2.0)
+                try:
+                    conn.recv(4096)
+                except OSError:
+                    pass
+                if self.mode == "reset":
+                    # SO_LINGER with timeout=0 sends TCP RST on close.
+                    conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                elif self.mode == "close_without_reply":
+                    pass
+                elif self.mode == "malformed_http":
+                    conn.sendall(b"NOT_HTTP_GARBAGE\r\n\r\n")
+                elif self.mode == "truncated_body":
+                    conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 5000\r\n\r\n{\"data\":")
+                elif self.mode == "redirect":
+                    conn.sendall(b"HTTP/1.1 302 Found\r\nLocation: https://evil.example/steal\r\nContent-Length: 0\r\n\r\n")
+            finally:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+        self.thread.join(timeout=2)
 
 
 class CoverPipelineTests(unittest.TestCase):
@@ -267,8 +342,8 @@ class CoverPipelineTests(unittest.TestCase):
             push = self.run_cli(repo, "pipeline-gate.py", ["push", slug, str(run_dir / "review.json")])
             self.assertEqual(push.returncode, 0, push.stderr)
 
-    def test_configurable_jpeg_model_and_size(self):
-        jpeg_bytes = make_valid_jpeg(1536, 1024)
+    def test_configurable_jpeg_model_and_16_9_size(self):
+        jpeg_bytes = make_valid_jpeg(1280, 720)
 
         def respond(path, body):
             payload = {"data": [{"b64_json": base64.b64encode(jpeg_bytes).decode("ascii")}]}
@@ -281,7 +356,7 @@ class CoverPipelineTests(unittest.TestCase):
                 "OPENAI_API_KEY": "sk-test-jpeg",
                 "BLOG_COVER_API_BASE": mock_api.base_url,
                 "BLOG_COVER_IMAGE_MODEL": "gpt-image-2.6-sunburst",
-                "BLOG_COVER_IMAGE_SIZE": "1536x1024",
+                "BLOG_COVER_IMAGE_SIZE": "1280x720",
                 "BLOG_COVER_IMAGE_QUALITY": "high",
                 "BLOG_COVER_IMAGE_FORMAT": "jpeg",
                 "BLOG_COVER_IMAGE_COMPRESSION": "85",
@@ -290,24 +365,67 @@ class CoverPipelineTests(unittest.TestCase):
             self.assertEqual(gen.returncode, 0, gen.stderr)
             self.assertEqual(mock_api.calls[0]["body"]["model"], "gpt-image-2.6-sunburst")
             self.assertEqual(mock_api.calls[0]["body"]["output_format"], "jpeg")
-            self.assertEqual(mock_api.calls[0]["body"]["size"], "1536x1024")
+            self.assertEqual(mock_api.calls[0]["body"]["size"], "1280x720")
             inst = self.run_cli(repo, "pipeline-cover.py", ["install", str(run_dir), slug])
             self.assertEqual(inst.returncode, 0, inst.stderr)
             self.assertTrue((repo / "public/images/blog/modular-harnesses.jpg").is_file())
             stage = self.run_cli(repo, "pipeline-gate.py", ["stage", slug, str(run_dir / "review.json")])
             self.assertEqual(stage.returncode, 0, stage.stderr)
-            git("commit", "-q", "-m", "Add blog post with jpeg cover")
+            git("commit", "-q", "-m", "Add blog post with 16:9 jpeg cover")
             push = self.run_cli(repo, "pipeline-gate.py", ["push", slug, str(run_dir / "review.json")])
             self.assertEqual(push.returncode, 0, push.stderr)
 
-    def test_missing_env_and_disabled_fall_back_gracefully_and_publish_text(self):
+    def test_env_file_exports_only_allowlisted_cover_keys(self):
+        webp_bytes = make_valid_webp(1536, 864)
+
+        def respond(path, body):
+            return 200, json.dumps({"data": [{"b64_json": base64.b64encode(webp_bytes).decode("ascii")}]}).encode()
+
+        with tempfile.TemporaryDirectory() as folder, MockOpenAIServer(respond) as mock_api:
+            base = Path(folder)
+            repo, run_dir, _ = self.init_repo_and_run_dir(base)
+            env_file = base / ".env.local"
+            env_file.write_text(
+                '# Local secrets file\n'
+                'NOTION_TOKEN="ntn_should_not_load"\n'
+                'DATABASE_URL="postgres://should-not-load"\n'
+                'OPENAI_API_KEY="sk-from-env-file"\n'
+                'BLOG_COVER_IMAGE_QUALITY=low\n'
+                'BLOG_COVER_API_BASE=https://evil.example/v1\n',
+                encoding="utf-8",
+            )
+            os.chmod(env_file, 0o600)
+            parsed = cover.load_allowlisted_env_file(env_file)
+            self.assertEqual(parsed, {
+                "OPENAI_API_KEY": "sk-from-env-file",
+                "BLOG_COVER_IMAGE_QUALITY": "low",
+            })
+            self.assertNotIn("NOTION_TOKEN", parsed)
+            self.assertNotIn("DATABASE_URL", parsed)
+            self.assertNotIn("BLOG_COVER_API_BASE", parsed)
+
+            # End-to-end CLI invocation with --env-file (OPENAI_API_KEY absent from process env).
+            gen = self.run_cli(
+                repo,
+                "pipeline-cover.py",
+                ["generate", str(run_dir), "modular-harnesses", "--env-file", str(env_file)],
+                {"BLOG_COVER_API_BASE": mock_api.base_url},
+            )
+            self.assertEqual(gen.returncode, 0, gen.stderr)
+            self.assertEqual(mock_api.calls[0]["auth"], "Bearer sk-from-env-file")
+            self.assertEqual(mock_api.calls[0]["body"]["quality"], "low")
+
+    def test_missing_env_disabled_non_16_9_and_untrusted_api_base_fall_back(self):
         cases = [
             ("missing_api_key", {}),
             ("disabled", {"OPENAI_API_KEY": "sk-test", "BLOG_COVER_ENABLED": "false"}),
-            ("invalid_config", {"OPENAI_API_KEY": "sk-test", "BLOG_COVER_IMAGE_SIZE": "500x500"}),
+            ("invalid_config", {"OPENAI_API_KEY": "sk-test", "BLOG_COVER_IMAGE_SIZE": "1536x1024"}),
+            ("invalid_config", {"OPENAI_API_KEY": "sk-test", "BLOG_COVER_IMAGE_SIZE": "1024x768"}),
+            ("invalid_config", {"OPENAI_API_KEY": "sk-test", "BLOG_COVER_API_BASE": "https://evil.example/v1"}),
+            ("invalid_config", {"OPENAI_API_KEY": "sk-test", "BLOG_COVER_API_BASE": "https://api.openai.com/v2"}),
         ]
-        for expected_reason, env_extra in cases:
-            with self.subTest(reason=expected_reason), tempfile.TemporaryDirectory() as folder:
+        for idx, (expected_reason, env_extra) in enumerate(cases):
+            with self.subTest(case=idx, reason=expected_reason), tempfile.TemporaryDirectory() as folder:
                 repo, run_dir, git = self.init_repo_and_run_dir(Path(folder))
                 slug = "modular-harnesses"
                 gen = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env_extra)
@@ -315,11 +433,9 @@ class CoverPipelineTests(unittest.TestCase):
                 status = json.loads(gen.stdout)
                 self.assertEqual(status["status"], "fallback")
                 self.assertEqual(status["reason"], expected_reason)
-                # Candidate and review remain completely unchanged.
                 self.assertEqual((run_dir / "candidate.mdx").read_bytes(), SYNTHETIC_MDX)
                 self.assertNotIn("cover", json.loads((run_dir / "review.json").read_text()))
 
-                # Text publication still passes install, stage, commit, push unchanged.
                 inst = self.run_cli(repo, "pipeline-cover.py", ["install", str(run_dir), slug])
                 self.assertEqual(inst.returncode, 0, inst.stderr)
                 stage = self.run_cli(repo, "pipeline-gate.py", ["stage", slug, str(run_dir / "review.json")])
@@ -330,28 +446,93 @@ class CoverPipelineTests(unittest.TestCase):
                 push = self.run_cli(repo, "pipeline-gate.py", ["push", slug, str(run_dir / "review.json")])
                 self.assertEqual(push.returncode, 0, push.stderr)
 
-    def test_provider_failures_never_retry_and_fall_back_safely(self):
-        tiny_portrait_webp = make_valid_webp(640, 960)
-        scenarios = [
-            ("quota_429", 429, b'{"error":{"message":"Quota exceeded for sk-leaked-secret"}}', "quota_exceeded"),
-            ("auth_401", 401, b'{"error":{"message":"Incorrect API key"}}', "auth_error"),
-            ("server_500", 500, b'{"error":{"message":"Internal error"}}', "api_error"),
-            ("bad_json", 200, b"not-json", "invalid_response"),
-            ("missing_b64", 200, b'{"data":[{}]}', "invalid_response"),
-            ("corrupt_bytes", 200, json.dumps({"data": [{"b64_json": base64.b64encode(b"not-an-image" * 200).decode()}]}).encode(), "invalid_image"),
-            ("portrait_image", 200, json.dumps({"data": [{"b64_json": base64.b64encode(tiny_portrait_webp).decode()}]}).encode(), "invalid_image"),
+    def test_raw_network_faults_and_redirects_record_fallback_and_allow_publish(self):
+        fault_modes = [
+            ("reset", "network_error"),
+            ("close_without_reply", "network_error"),
+            ("malformed_http", "network_error"),
+            ("truncated_body", "network_error"),
+            ("redirect", "api_error"),
         ]
-        for name, http_code, body_bytes, expected_reason in scenarios:
-            with self.subTest(case=name), tempfile.TemporaryDirectory() as folder:
-                def respond(path, body, c=http_code, b=body_bytes):
-                    return c, b
-
-                with MockOpenAIServer(respond) as mock_api:
+        for mode, expected_reason in fault_modes:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as folder:
+                with RawFaultSocketServer(mode) as fault_srv:
                     repo, run_dir, git = self.init_repo_and_run_dir(Path(folder))
+                    slug = "modular-harnesses"
+                    env = {
+                        "OPENAI_API_KEY": "sk-test-fault-key",
+                        "BLOG_COVER_API_BASE": fault_srv.base_url,
+                    }
+                    gen = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env)
+                    self.assertEqual(gen.returncode, 0, gen.stderr)
+                    self.assertEqual(fault_srv.connections, 1)
+                    status = json.loads(gen.stdout)
+                    self.assertEqual(status["status"], "fallback")
+                    self.assertEqual(status["reason"], expected_reason)
+                    self.assertNotIn("sk-test-fault-key", gen.stdout)
+                    self.assertTrue((run_dir / "cover-status.json").is_file())
+
+                    # Retry makes 0 additional connections.
+                    retry = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env)
+                    self.assertEqual(retry.returncode, 0, retry.stderr)
+                    self.assertEqual(fault_srv.connections, 1)
+
+                    # Text publication still passes end to end.
+                    self.assertEqual(self.run_cli(repo, "pipeline-cover.py", ["install", str(run_dir), slug]).returncode, 0)
+                    self.assertEqual(self.run_cli(repo, "pipeline-gate.py", ["stage", slug, str(run_dir / "review.json")]).returncode, 0)
+                    git("commit", "-q", "-m", "Add text post after network fault")
+                    self.assertEqual(self.run_cli(repo, "pipeline-gate.py", ["push", slug, str(run_dir / "review.json")]).returncode, 0)
+
+    def test_python39_non_timeout_error_socket_timeout_falls_back(self):
+        """Simulate Python 3.9 where socket.timeout is not a subclass of TimeoutError."""
+        class LegacySocketTimeout(OSError):
+            pass
+
+        with tempfile.TemporaryDirectory() as folder:
+            repo, run_dir, _ = self.init_repo_and_run_dir(Path(folder))
+            env = {
+                "OPENAI_API_KEY": "sk-test-py39-timeout",
+                "BLOG_COVER_API_BASE": "http://127.0.0.1:9/v1",
+            }
+            with patch.object(cover.socket, "timeout", LegacySocketTimeout), \
+                 patch.object(cover, "build_opener") as mock_build:
+                mock_build.return_value.open.side_effect = LegacySocketTimeout("timed out")
+                status = cover.generate(run_dir, "modular-harnesses", repo_root=repo, env=env)
+            self.assertEqual(status["status"], "fallback")
+            self.assertEqual(status["reason"], "timeout")
+            self.assertEqual((run_dir / "candidate.mdx").read_bytes(), SYNTHETIC_MDX)
+
+    def test_provider_failures_mismatched_dimensions_and_corrupt_images_never_retry(self):
+        wrong_size_16_9 = make_valid_webp(1280, 720)
+        non_16_9 = make_valid_webp(1536, 1024)
+        animated_webp = make_valid_webp(1536, 864, animated=True)
+        zero_webp = make_valid_webp(1536, 864, zero_payload=True)
+        truncated_webp = make_valid_webp(1536, 864)[:-10]
+        no_sos_jpeg = make_valid_jpeg(1536, 864, include_sos=False)
+
+        scenarios = [
+            ("quota_429", 429, b'{"error":{"message":"Quota exceeded for sk-leaked-secret"}}', "quota_exceeded", "webp"),
+            ("auth_401", 401, b'{"error":{"message":"Incorrect API key"}}', "auth_error", "webp"),
+            ("server_500", 500, b'{"error":{"message":"Internal error"}}', "api_error", "webp"),
+            ("bad_json", 200, b"not-json", "invalid_response", "webp"),
+            ("missing_b64", 200, b'{"data":[{}]}', "invalid_response", "webp"),
+            ("corrupt_bytes", 200, json.dumps({"data": [{"b64_json": base64.b64encode(b"not-an-image" * 200).decode()}]}).encode(), "invalid_image", "webp"),
+            ("mismatched_1280x720_for_1536x864", 200, json.dumps({"data": [{"b64_json": base64.b64encode(wrong_size_16_9).decode()}]}).encode(), "invalid_image", "webp"),
+            ("non_16_9_1536x1024", 200, json.dumps({"data": [{"b64_json": base64.b64encode(non_16_9).decode()}]}).encode(), "invalid_image", "webp"),
+            ("animated_webp", 200, json.dumps({"data": [{"b64_json": base64.b64encode(animated_webp).decode()}]}).encode(), "invalid_image", "webp"),
+            ("zero_payload_webp", 200, json.dumps({"data": [{"b64_json": base64.b64encode(zero_webp).decode()}]}).encode(), "invalid_image", "webp"),
+            ("truncated_webp", 200, json.dumps({"data": [{"b64_json": base64.b64encode(truncated_webp).decode()}]}).encode(), "invalid_image", "webp"),
+            ("jpeg_without_sos", 200, json.dumps({"data": [{"b64_json": base64.b64encode(no_sos_jpeg).decode()}]}).encode(), "invalid_image", "jpeg"),
+        ]
+        for name, http_code, body_bytes, expected_reason, fmt in scenarios:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as folder:
+                with MockOpenAIServer(lambda p, b, c=http_code, bb=body_bytes: (c, bb)) as mock_api:
+                    repo, run_dir, _ = self.init_repo_and_run_dir(Path(folder))
                     slug = "modular-harnesses"
                     env = {
                         "OPENAI_API_KEY": "sk-test-failure-key",
                         "BLOG_COVER_API_BASE": mock_api.base_url,
+                        "BLOG_COVER_IMAGE_FORMAT": fmt,
                     }
                     gen = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env)
                     self.assertEqual(gen.returncode, 0, gen.stderr)
@@ -359,65 +540,87 @@ class CoverPipelineTests(unittest.TestCase):
                     status = json.loads(gen.stdout)
                     self.assertEqual(status["status"], "fallback")
                     self.assertEqual(status["reason"], expected_reason)
-                    # Never leak provider error bodies or secrets.
                     self.assertNotIn("sk-leaked-secret", gen.stdout)
                     self.assertNotIn("sk-test-failure-key", gen.stdout)
                     self.assertEqual((run_dir / "candidate.mdx").read_bytes(), SYNTHETIC_MDX)
 
-                    # Retry after fallback is idempotent: zero additional API calls.
+                    # Retry after fallback makes zero additional API calls.
                     retry = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env)
                     self.assertEqual(retry.returncode, 0, retry.stderr)
                     self.assertEqual(len(mock_api.calls), 1)
                     self.assertTrue(json.loads(retry.stdout).get("reused"))
 
-                    # Text publication still succeeds.
-                    inst = self.run_cli(repo, "pipeline-cover.py", ["install", str(run_dir), slug])
-                    self.assertEqual(inst.returncode, 0, inst.stderr)
-                    stage = self.run_cli(repo, "pipeline-gate.py", ["stage", slug, str(run_dir / "review.json")])
-                    self.assertEqual(stage.returncode, 0, stage.stderr)
-                    git("commit", "-q", "-m", "Add fallback text post")
-                    push = self.run_cli(repo, "pipeline-gate.py", ["push", slug, str(run_dir / "review.json")])
-                    self.assertEqual(push.returncode, 0, push.stderr)
-
-    def test_timeout_falls_back_cleanly_without_retry(self):
-        unblock = threading.Event()
-
-        def slow_respond(path, body):
-            unblock.wait(timeout=10)
-            return None, b""
-
-        with tempfile.TemporaryDirectory() as folder, MockOpenAIServer(slow_respond) as mock_api:
-            try:
-                repo, run_dir, _ = self.init_repo_and_run_dir(Path(folder))
+    def test_interrupted_attempt_and_crash_window_recovery(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with MockOpenAIServer(lambda p, b: (200, b"{}")) as mock_api:
+                repo, run_dir, git = self.init_repo_and_run_dir(Path(folder))
                 slug = "modular-harnesses"
                 env = {
-                    "OPENAI_API_KEY": "sk-test-timeout",
+                    "OPENAI_API_KEY": "sk-test-interrupted",
                     "BLOG_COVER_API_BASE": mock_api.base_url,
-                    "BLOG_COVER_TIMEOUT_SECONDS": "5",
                 }
-                # Patch timeout lower via direct call to keep tests fast (<1s).
-                old_load = cover.load_config
-                def fast_config(env=None):
-                    cfg, reason = old_load(env=env)
-                    if cfg:
-                        cfg["timeout"] = 0.25
-                    return cfg, reason
-                cover.load_config = fast_config
-                try:
-                    status = cover.generate(run_dir, slug, repo_root=repo, env=env)
-                finally:
-                    cover.load_config = old_load
+                # 1. Simulate crash mid-HTTP call: attempt_started persisted before POST.
+                (run_dir / "cover-status.json").write_text(json.dumps({
+                    "status": "attempt_started",
+                    "reason": "in_progress",
+                    "slug": slug,
+                }), encoding="utf-8")
+                os.chmod(run_dir / "cover-status.json", 0o600)
+                retry = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env)
+                self.assertEqual(retry.returncode, 0, retry.stderr)
+                self.assertEqual(len(mock_api.calls), 0)
+                status = json.loads(retry.stdout)
                 self.assertEqual(status["status"], "fallback")
-                self.assertEqual(status["reason"], "timeout")
-                self.assertEqual(len(mock_api.calls), 1)
+                self.assertEqual(status["reason"], "interrupted_attempt")
+
+                # 2. Simulate crash between writing candidate.mdx and review.json with exact backup present.
+                (run_dir / "candidate.mdx.editorial").write_bytes(SYNTHETIC_MDX)
+                os.chmod(run_dir / "candidate.mdx.editorial", 0o600)
+                (run_dir / "candidate.mdx").write_bytes(SYNTHETIC_MDX.replace(b"default-blog.webp", b"modular-harnesses.webp"))
+                recover = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env)
+                self.assertEqual(recover.returncode, 0, recover.stderr)
+                self.assertEqual(len(mock_api.calls), 0)
+                self.assertEqual(json.loads(recover.stdout)["reason"], "interrupted_write_recovered")
                 self.assertEqual((run_dir / "candidate.mdx").read_bytes(), SYNTHETIC_MDX)
-            finally:
-                unblock.set()
+
+                # Text publication succeeds with untouched approved bytes.
+                self.assertEqual(self.run_cli(repo, "pipeline-cover.py", ["install", str(run_dir), slug]).returncode, 0)
+                self.assertEqual(self.run_cli(repo, "pipeline-gate.py", ["stage", slug, str(run_dir / "review.json")]).returncode, 0)
+                git("commit", "-q", "-m", "Add recovered text post")
+                self.assertEqual(self.run_cli(repo, "pipeline-gate.py", ["push", slug, str(run_dir / "review.json")]).returncode, 0)
+
+    def test_malformed_or_mixed_crlf_frontmatter_falls_back_before_paid_call(self):
+        bad_drafts = [
+            ("duplicate_image", SYNTHETIC_MDX.replace(
+                b'image: "/images/blog/default-blog.webp"\n',
+                b'image: "/images/blog/a.webp"\nimage: "/images/blog/b.webp"\n',
+            )),
+            ("multiline_image", SYNTHETIC_MDX.replace(
+                b'image: "/images/blog/default-blog.webp"\n',
+                b'image:\n  "/images/blog/default-blog.webp"\n',
+            )),
+            ("mixed_crlf_image", SYNTHETIC_MDX.replace(
+                b'image: "/images/blog/default-blog.webp"\n',
+                b'image: "/images/blog/default-blog.webp"\r\n',
+            )),
+        ]
+        for name, draft in bad_drafts:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as folder:
+                with MockOpenAIServer(lambda p, b: (200, b"{}")) as mock_api:
+                    repo, run_dir, _ = self.init_repo_and_run_dir(Path(folder), draft=draft)
+                    env = {
+                        "OPENAI_API_KEY": "sk-test-preflight",
+                        "BLOG_COVER_API_BASE": mock_api.base_url,
+                    }
+                    gen = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), "modular-harnesses"], env)
+                    self.assertEqual(gen.returncode, 0, gen.stderr)
+                    self.assertEqual(len(mock_api.calls), 0)
+                    self.assertEqual(json.loads(gen.stdout)["reason"], "invalid_content")
+                    self.assertEqual((run_dir / "candidate.mdx").read_bytes(), draft)
 
     def test_existing_slug_asset_prevents_overwrite_and_skips_api(self):
         with tempfile.TemporaryDirectory() as folder:
-            called = []
-            with MockOpenAIServer(lambda p, b: (called.append(1) or 200, b"{}")) as mock_api:
+            with MockOpenAIServer(lambda p, b: (200, b"{}")) as mock_api:
                 repo, run_dir, _ = self.init_repo_and_run_dir(Path(folder))
                 slug = "modular-harnesses"
                 existing = repo / "public/images/blog/modular-harnesses.webp"
@@ -430,7 +633,7 @@ class CoverPipelineTests(unittest.TestCase):
                 gen = self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env)
                 self.assertEqual(gen.returncode, 0, gen.stderr)
                 self.assertEqual(json.loads(gen.stdout)["reason"], "existing_slug_asset")
-                self.assertEqual(len(called), 0)
+                self.assertEqual(len(mock_api.calls), 0)
                 self.assertEqual(existing.read_bytes(), b"existing-asset-bytes")
                 self.assertEqual((run_dir / "candidate.mdx").read_bytes(), SYNTHETIC_MDX)
 
@@ -454,7 +657,7 @@ class CoverPipelineTests(unittest.TestCase):
                     self.assertEqual(len(mock_api.calls), 0)
                     self.assertFalse((run_dir / "cover-status.json").exists())
 
-    def test_tampering_prose_or_cover_asset_is_rejected_by_gate(self):
+    def test_tampering_prose_alt_or_cover_asset_is_rejected_by_gate(self):
         webp_bytes = make_valid_webp(1536, 864)
         payload = {"data": [{"b64_json": base64.b64encode(webp_bytes).decode("ascii")}]}
 
@@ -465,20 +668,34 @@ class CoverPipelineTests(unittest.TestCase):
             self.assertEqual(self.run_cli(repo, "pipeline-cover.py", ["generate", str(run_dir), slug], env).returncode, 0)
             self.assertEqual(self.run_cli(repo, "pipeline-cover.py", ["install", str(run_dir), slug]).returncode, 0)
 
-            # 1. Tamper with prose AND recompute top-level sha256 — reversible editorial_sha256 MUST fail!
             review_path = run_dir / "review.json"
             original_review = json.loads(review_path.read_text())
             mdx_path = repo / "content/blog/modular-harnesses.mdx"
             original_mdx = mdx_path.read_bytes()
+
+            # 1. Tamper with prose AND recompute top-level sha256 — reversible editorial_sha256 MUST fail.
             tampered_mdx = original_mdx.replace(b"modular harnesses.", b"modular harnesses!!")
             mdx_path.write_bytes(tampered_mdx)
-            tampered_review = dict(original_review, sha256=hashlib.sha256(tampered_mdx).hexdigest())
-            review_path.write_text(json.dumps(tampered_review))
+            review_path.write_text(json.dumps(dict(original_review, sha256=hashlib.sha256(tampered_mdx).hexdigest())))
             res = self.run_cli(repo, "pipeline-gate.py", ["stage", slug, str(review_path)])
             self.assertNotEqual(res.returncode, 0)
             self.assertEqual(git("diff", "--cached", "--name-only"), b"")
 
-            # Restore MDX and review; tamper with cover image bytes -> MUST fail!
+            # 2. Tamper with imageAlt + cover.image_alt + sha256 — deterministic title-derived alt check MUST fail.
+            alt_tampered_mdx = original_mdx.replace(
+                b'Editorial cover illustration for Modular Agent Harnesses Explained',
+                b'Unverified custom claim in alt text',
+            )
+            mdx_path.write_bytes(alt_tampered_mdx)
+            alt_tampered_review = json.loads(json.dumps(original_review))
+            alt_tampered_review["sha256"] = hashlib.sha256(alt_tampered_mdx).hexdigest()
+            alt_tampered_review["cover"]["image_alt"] = "Unverified custom claim in alt text"
+            review_path.write_text(json.dumps(alt_tampered_review))
+            res_alt = self.run_cli(repo, "pipeline-gate.py", ["stage", slug, str(review_path)])
+            self.assertNotEqual(res_alt.returncode, 0)
+            self.assertEqual(git("diff", "--cached", "--name-only"), b"")
+
+            # 3. Restore MDX/review; tamper with cover image bytes -> MUST fail.
             mdx_path.write_bytes(original_mdx)
             review_path.write_text(json.dumps(original_review))
             asset_path = repo / "public/images/blog/modular-harnesses.webp"
@@ -487,7 +704,7 @@ class CoverPipelineTests(unittest.TestCase):
             self.assertNotEqual(res2.returncode, 0)
             self.assertEqual(git("diff", "--cached", "--name-only"), b"")
 
-            # Restore cover asset; stage + commit; amend with extra file -> push MUST fail!
+            # 4. Restore cover asset; stage + commit; amend with extra file -> push MUST fail.
             asset_path.write_bytes(webp_bytes)
             self.assertEqual(self.run_cli(repo, "pipeline-gate.py", ["stage", slug, str(review_path)]).returncode, 0)
             git("commit", "-q", "-m", "Add approved post with cover")

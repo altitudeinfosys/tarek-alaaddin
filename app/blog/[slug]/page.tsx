@@ -41,9 +41,9 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
   }
 
   const url = absoluteUrl(`/blog/${params.slug}`)
-  const coverImage = resolveLocalBlogCover(post.image)
+  const cover = resolveLocalBlogCover(params.slug, post.image)
   const coverAlt = resolveCoverAlt(post.title, post.imageAlt)
-  const coverUrl = coverImage ? absoluteUrl(coverImage) : undefined
+  const coverUrl = cover ? absoluteUrl(cover.src) : undefined
 
   return {
     // Append the name only when the full title still fits in a search result (~70 chars)
@@ -64,8 +64,8 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
       ...(post.updated ? { modifiedTime: post.updated } : {}),
       authors: ['Tarek Alaaddin'],
       tags: post.tags,
-      ...(coverUrl
-        ? { images: [{ url: coverUrl, width: 1536, height: 864, alt: coverAlt }] }
+      ...(cover && coverUrl
+        ? { images: [{ url: coverUrl, width: cover.width, height: cover.height, alt: coverAlt }] }
         : {}),
     },
     twitter: {
@@ -109,9 +109,9 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
 
   const relatedPosts = getRelatedPosts(post)
   const group = categoryGroup(post.category)
-  const coverImage = resolveLocalBlogCover(post.image)
+  const cover = resolveLocalBlogCover(params.slug, post.image)
   const coverAlt = resolveCoverAlt(post.title, post.imageAlt)
-  const coverUrl = coverImage ? absoluteUrl(coverImage) : undefined
+  const coverUrl = cover ? absoluteUrl(cover.src) : undefined
 
   return (
     <div className="bg-paper min-h-screen">
@@ -175,14 +175,14 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
           )}
         </header>
 
-        {coverImage && (
+        {cover && (
           <figure className="mb-10">
             <div className="overflow-hidden rounded-lg border border-rule bg-paper">
               <Image
-                src={coverImage}
+                src={cover.src}
                 alt={coverAlt}
-                width={1536}
-                height={864}
+                width={cover.width}
+                height={cover.height}
                 priority
                 sizes="(max-width: 768px) 100vw, 736px"
                 className="w-full h-auto"

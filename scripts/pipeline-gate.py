@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 LIVE = "https://www.tarekalaaddin.com"
 MIN_COVER_BYTES = 1024
 MAX_COVER_BYTES = 2_500_000
-MIN_COVER_WIDTH = 600
-MIN_COVER_HEIGHT = 300
-MAX_COVER_DIM = 4096
+MIN_COVER_PIXELS = 655_360
+MAX_COVER_PIXELS = 8_294_400
+MAX_COVER_EDGE = 3840
 COVER_EXT_BY_FORMAT = {"webp": "webp", "jpeg": "jpg"}
 COVER_ASSET_EXTENSIONS = ("webp", "jpg", "jpeg", "png")
 
@@ -51,34 +51,92 @@ def cover_public_path(slug, fmt):
     return f"/images/blog/{slug}.{COVER_EXT_BY_FORMAT[fmt]}"
 
 
+def _has_nontrivial_payload(buf):
+    # Reject zero-filled or single-byte constant dummy bitstreams.
+    return len(buf) >= 16 and len(set(buf[:512])) >= 4
+
+
+def _validate_cover_dimensions(width, height, expected_size=None):
+    require(type(width) is int and type(height) is int and width > 0 and height > 0,
+            "Cover dimensions must be positive integers")
+    require(width <= MAX_COVER_EDGE and height <= MAX_COVER_EDGE,
+            "Cover image dimensions exceed API edge limit")
+    require(width % 16 == 0 and height % 16 == 0,
+            "Cover image dimensions must be multiples of 16")
+    require(width * 9 == height * 16,
+            "Cover image must be exact 16:9 widescreen")
+    pixels = width * height
+    require(MIN_COVER_PIXELS <= pixels <= MAX_COVER_PIXELS,
+            "Cover image pixel count out of bounds")
+    if expected_size is not None:
+        require((width, height) == expected_size,
+                "Cover image dimensions do not match requested size")
+
+
+def _parse_vp8_chunk(payload):
+    require(len(payload) >= 26, "Truncated VP8 bitstream")
+    frame_tag = payload[0] | (payload[1] << 8) | (payload[2] << 16)
+    require((frame_tag & 1) == 0, "VP8 cover must be a keyframe")
+    require(payload[3:6] == b"\x9d\x01\x2a", "Invalid VP8 sync code")
+    width = struct.unpack_from("<H", payload, 6)[0] & 0x3FFF
+    height = struct.unpack_from("<H", payload, 8)[0] & 0x3FFF
+    require(_has_nontrivial_payload(payload[10:]), "VP8 image payload appears blank or corrupt")
+    return width, height
+
+
+def _parse_vp8l_chunk(payload):
+    require(len(payload) >= 21 and payload[0] == 0x2F, "Invalid VP8L bitstream")
+    bits = struct.unpack_from("<I", payload, 1)[0]
+    width = (bits & 0x3FFF) + 1
+    height = ((bits >> 14) & 0x3FFF) + 1
+    require(_has_nontrivial_payload(payload[5:]), "VP8L image payload appears blank or corrupt")
+    return width, height
+
+
 def _parse_webp_dimensions(data):
     require(len(data) >= 30 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
             "Invalid WebP header")
     riff_size = struct.unpack_from("<I", data, 4)[0]
     require(riff_size + 8 == len(data), "Truncated or malformed WebP container")
-    chunk = data[12:16]
-    if chunk == b"VP8 ":
-        require(data[23:26] == b"\x9d\x01\x2a", "Invalid VP8 WebP frame")
-        width = struct.unpack_from("<H", data, 26)[0] & 0x3FFF
-        height = struct.unpack_from("<H", data, 28)[0] & 0x3FFF
-        return width, height
-    if chunk == b"VP8L":
-        require(data[20] == 0x2F, "Invalid VP8L WebP frame")
-        bits = struct.unpack_from("<I", data, 21)[0]
-        width = (bits & 0x3FFF) + 1
-        height = ((bits >> 14) & 0x3FFF) + 1
-        return width, height
-    if chunk == b"VP8X":
-        chunk_size = struct.unpack_from("<I", data, 16)[0]
-        require(chunk_size == 10, "Invalid VP8X WebP chunk")
-        width = 1 + int.from_bytes(data[24:27], "little")
-        height = 1 + int.from_bytes(data[27:30], "little")
-        return width, height
-    raise ValueError("Unsupported WebP bitstream")
+    pos = 12
+    vp8x_dims = None
+    image_dims = None
+    seen_chunks = 0
+    while pos < len(data):
+        require(pos + 8 <= len(data), "Truncated WebP chunk header")
+        fourcc = data[pos:pos + 4]
+        chunk_size = struct.unpack_from("<I", data, pos + 4)[0]
+        payload_start = pos + 8
+        payload_end = payload_start + chunk_size
+        padded_end = payload_end + (chunk_size & 1)
+        require(padded_end <= len(data), "Truncated WebP chunk payload")
+        payload = data[payload_start:payload_end]
+        if fourcc in (b"ANIM", b"ANMF"):
+            raise ValueError("Animated WebP covers are not supported")
+        if fourcc == b"VP8X":
+            require(seen_chunks == 0 and chunk_size == 10, "Invalid VP8X WebP chunk")
+            flags = payload[0]
+            require((flags & 0x02) == 0, "Animated WebP covers are not supported")
+            width = 1 + int.from_bytes(payload[4:7], "little")
+            height = 1 + int.from_bytes(payload[7:10], "little")
+            vp8x_dims = (width, height)
+        elif fourcc == b"VP8 ":
+            require(image_dims is None, "Multiple WebP image frames are not supported")
+            image_dims = _parse_vp8_chunk(payload)
+        elif fourcc == b"VP8L":
+            require(image_dims is None, "Multiple WebP image frames are not supported")
+            image_dims = _parse_vp8l_chunk(payload)
+        pos = padded_end
+        seen_chunks += 1
+    require(pos == len(data) and image_dims is not None,
+            "WebP container missing valid image bitstream")
+    if vp8x_dims is not None:
+        require(vp8x_dims == image_dims, "WebP VP8X canvas does not match bitstream dimensions")
+    return image_dims
 
 
 def _parse_jpeg_dimensions(data):
-    require(len(data) >= 24 and data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9",
+    require(len(data) >= 32 and data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9",
             "Invalid JPEG header or trailer")
     sof_markers = {
         0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
@@ -86,16 +144,17 @@ def _parse_jpeg_dimensions(data):
     }
     pos = 2
     end = len(data) - 2
+    dims = None
+    saw_sos = False
     while pos < end:
-        while pos < end and data[pos] != 0xFF:
-            pos += 1
+        require(data[pos] == 0xFF, "Malformed JPEG marker stream")
         while pos < end and data[pos] == 0xFF:
             pos += 1
         if pos >= end:
             break
         marker = data[pos]
         pos += 1
-        if marker in (0xD9, 0xDA):
+        if marker == 0xD9:
             break
         if marker == 0x01 or 0xD0 <= marker <= 0xD7:
             continue
@@ -103,14 +162,26 @@ def _parse_jpeg_dimensions(data):
         seg_len = struct.unpack_from(">H", data, pos)[0]
         require(seg_len >= 2 and pos + seg_len <= end, "Malformed JPEG segment length")
         if marker in sof_markers:
-            require(seg_len >= 7, "Malformed JPEG SOF segment")
-            height, width = struct.unpack_from(">HH", data, pos + 3)
-            return width, height
-        pos += seg_len
-    raise ValueError("JPEG image missing frame dimensions")
+            require(seg_len >= 8, "Malformed JPEG SOF segment")
+            precision, height, width, components = struct.unpack_from(">BHHB", data, pos + 2)
+            require(precision in (8, 12) and components in (1, 3, 4),
+                    "Unsupported JPEG frame format")
+            dims = (width, height)
+            pos += seg_len
+        elif marker == 0xDA:
+            require(dims is not None, "JPEG scan data appeared before frame header")
+            scan_data = data[pos + seg_len:end]
+            require(_has_nontrivial_payload(scan_data),
+                    "JPEG scan payload missing or appears corrupt")
+            saw_sos = True
+            break
+        else:
+            pos += seg_len
+    require(dims is not None and saw_sos, "JPEG image missing frame or scan data")
+    return dims
 
 
-def validate_image_bytes(data, expected_format=None):
+def validate_image_bytes(data, expected_format=None, expected_size=None):
     require(isinstance(data, (bytes, bytearray)), "Image payload must be bytes")
     raw = bytes(data)
     require(MIN_COVER_BYTES <= len(raw) <= MAX_COVER_BYTES, "Cover image size out of bounds")
@@ -124,11 +195,38 @@ def validate_image_bytes(data, expected_format=None):
         raise ValueError("Unsupported or invalid cover image format")
     if expected_format is not None:
         require(fmt == expected_format, "Cover image format does not match metadata")
-    require(MIN_COVER_WIDTH <= width <= MAX_COVER_DIM
-            and MIN_COVER_HEIGHT <= height <= MAX_COVER_DIM
-            and width > height,
-            "Cover image dimensions invalid for landscape editorial cover")
+    _validate_cover_dimensions(width, height, expected_size=expected_size)
     return fmt, width, height
+
+
+def _parse_yaml_scalar(raw):
+    text = raw.strip()
+    if not text:
+        return ""
+    if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
+        try:
+            value = json.loads(text)
+            return value if isinstance(value, str) else ""
+        except json.JSONDecodeError:
+            return text[1:-1]
+    if len(text) >= 2 and text[0] == "'" and text[-1] == "'":
+        return text[1:-1].replace("''", "'")
+    return text
+
+
+def expected_cover_alt(draft):
+    _, _, lines, _ = _split_frontmatter(draft)
+    idx = _validate_single_line_header(lines, "title")
+    require(idx is not None, "Missing article title metadata")
+    raw_title = lines[idx].split(":", 1)[1]
+    title = _parse_yaml_scalar(raw_title)
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", title)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) > 140:
+        cleaned = cleaned[:140].rstrip(" ,;:-")
+    cleaned = cleaned.strip('"\'')
+    require(bool(cleaned), "Missing article title for cover alt text")
+    return f"Editorial cover illustration for {cleaned}"
 
 
 def _split_frontmatter(draft):
@@ -148,6 +246,8 @@ def _validate_single_line_header(lines, key):
     if not matches:
         return None
     idx = matches[0]
+    require("\r" not in lines[idx] and "\n" not in lines[idx],
+            f"Mixed line ending in {key} front matter field")
     if idx + 1 < len(lines) and re.match(r"^[ \t]+\S", lines[idx + 1]):
         raise ValueError(f"Multiline {key} front matter value is not supported")
     return idx
@@ -268,10 +368,11 @@ def _validate_cover(draft, cover, *, slug=None, asset_bytes=None):
         require(type(val) is int and val > 0, f"Invalid {int_key} in cover report")
     require(MIN_COVER_BYTES <= cover["asset_bytes"] <= MAX_COVER_BYTES,
             "Cover byte size out of bounds")
-    require(MIN_COVER_WIDTH <= cover["width"] <= MAX_COVER_DIM
-            and MIN_COVER_HEIGHT <= cover["height"] <= MAX_COVER_DIM
-            and cover["width"] > cover["height"],
-            "Cover dimensions out of bounds")
+    _validate_cover_dimensions(cover["width"], cover["height"])
+    require(cover.get("size") == f"{cover['width']}x{cover['height']}",
+            "Cover size string does not match dimensions")
+    require(cover.get("image_alt") == expected_cover_alt(draft),
+            "Cover alt text does not match deterministic article title")
     reconstructed = reverse_cover_frontmatter(draft, cover)
     require(hashlib.sha256(reconstructed).hexdigest() == cover["editorial_sha256"],
             "Article prose or non-cover metadata changed after editorial verification")
@@ -280,7 +381,11 @@ def _validate_cover(draft, cover, *, slug=None, asset_bytes=None):
                 "Cover asset byte length mismatch")
         require(hashlib.sha256(asset_bytes).hexdigest() == cover["asset_sha256"],
                 "Cover asset digest does not match report")
-        actual_fmt, width, height = validate_image_bytes(asset_bytes, expected_format=fmt)
+        actual_fmt, width, height = validate_image_bytes(
+            asset_bytes,
+            expected_format=fmt,
+            expected_size=(cover["width"], cover["height"]),
+        )
         require(actual_fmt == fmt and width == cover["width"] and height == cover["height"],
                 "Cover image metadata does not match binary asset")
     return asset_path

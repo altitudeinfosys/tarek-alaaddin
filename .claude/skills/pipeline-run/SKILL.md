@@ -91,12 +91,12 @@ an override, keep status and results in the local log instead of any queue mutat
 
 ### Phase 0: Pre-Flight Checks
 
-1. **Load environment variables** — ensure `NOTION_TOKEN` is available (and optional `OPENAI_API_KEY` for editorial cover generation):
+1. **Load environment variables** — ensure `NOTION_TOKEN` is available:
    ```bash
    source /Users/tarekalaaddin/projects/code/tarek-alaaddin/.env.local
    export NOTION_TOKEN
    ```
-   The editorial subprocesses (`claude` and `agy`) use their desktop CLI login; `scripts/pipeline-editorial.py` scrubs secret environment variables so neither model CLI receives `NOTION_TOKEN` or `OPENAI_API_KEY`. Only `scripts/pipeline-cover.py` reads `OPENAI_API_KEY` (if configured), and missing/failing cover generation falls back gracefully to `/images/blog/default-blog.webp`.
+   Do **not** export `OPENAI_API_KEY` or other `.env.local` secrets globally in Phase 0. The editorial subprocesses (`claude` and `agy`) use their desktop CLI login, and `scripts/pipeline-editorial.py` scrubs secret environment variables. In Phase 2.5, `scripts/pipeline-cover.py generate` reads only `OPENAI_API_KEY` and optional `BLOG_COVER_*` settings via `--env-file` (or an already-exported Keychain `OPENAI_API_KEY`). Missing/failing cover generation falls back gracefully (no hero cover rendered; existing dynamic `/blog/[slug]/opengraph-image` social card stays active).
 
 2. **Verify Notion API access** — read `references/notion-api.md` for curl patterns:
    ```bash
@@ -237,20 +237,26 @@ the raw private note, credentials, or other queue items. The runner writes `cand
 and `review.json` privately on success; use the report as `GATE_REPORT`. Next, run the
 post-verification editorial cover generator and installer using the validated slug:
 ```bash
-python3 scripts/pipeline-cover.py generate "$RUN_DIR" "$SLUG" &&
+python3 scripts/pipeline-cover.py generate "$RUN_DIR" "$SLUG" --env-file /Users/tarekalaaddin/projects/code/tarek-alaaddin/.env.local &&
 python3 scripts/pipeline-cover.py install "$RUN_DIR" "$SLUG"
 ```
-`pipeline-cover.py generate` verifies the editorial gate first, uses only the final public-safe
-frontmatter metadata (`title`, `description`, `category`, `tags`) from `candidate.mdx` to request
-one 16:9 WebP/JPEG cover image (no text by default, single attempt, no retries), updates only
-`image` and `imageAlt` frontmatter lines, and cryptographically binds both the reversible
-`editorial_sha256` and the image `asset_sha256` in `review.json`. On missing `OPENAI_API_KEY`,
-quota, provider/network failure, timeout, invalid image, existing slug asset, or invalid metadata,
-it records a sanitized fallback status in `$RUN_DIR/cover-status.json`, leaves `candidate.mdx`
-and `review.json` unchanged with `/images/blog/default-blog.webp`, and exits 0 so text publication
-continues unchanged. `pipeline-cover.py install` re-validates the report and copies the approved
-`candidate.mdx` to `content/blog/$SLUG.mdx` (and the verified cover to `public/images/blog/$SLUG.<ext>`
-when generated) without overwriting any existing files. If any bytes change afterward, stop before staging;
+`pipeline-cover.py generate` validates the editorial gate first, reads only `OPENAI_API_KEY`
+and optional `BLOG_COVER_*` keys (never exposing unrelated `.env.local` secrets), uses only
+the final public-safe frontmatter metadata (`title`, `description`, `category`, `tags`) from
+`candidate.mdx`, persists an `attempt_started` marker before the single OpenAI HTTPS request
+(no retries, strict 16:9 exact-dimension check, no text by default), updates only `image` and
+deterministic title-derived `imageAlt`, and records SHA-256 hashes for the final MDX,
+reversible original editorial MDX, and image asset in `review.json`. On missing
+`OPENAI_API_KEY`, quota, provider/network/reset failure, timeout, invalid/mismatched image,
+existing slug asset, or invalid metadata, it records a sanitized fallback status in
+`$RUN_DIR/cover-status.json`, leaves `candidate.mdx` and `review.json` unchanged (no hero
+cover rendered; existing dynamic `/blog/[slug]/opengraph-image` card stays active), and exits
+0 so text publication continues unchanged. If killed mid-write between `candidate.mdx` and
+`review.json`, re-running `generate` restores exact Neon-approved bytes only when their
+SHA-256 matches `review.json` (otherwise fails closed). `pipeline-cover.py install`
+re-validates the report and copies the approved `candidate.mdx` to `content/blog/$SLUG.mdx`
+(and the verified cover to `public/images/blog/$SLUG.<ext>` when generated) without
+overwriting any existing tracked or differing files. If any bytes change afterward, stop before staging;
 do not rerun the model lanes or repair the changed candidate in this slot. Missing lane, private input/output, failed
 check, stale digest, or unresolved findings means stop before staging. For a scheduled run only, an exit code 3 from pipeline-editorial.py is a pre-publication
 substantive hold: record `failed` with a safe reason (no note text or raw checker findings)
@@ -411,7 +417,7 @@ All failure actions are designed to self-resolve without user intervention:
 | Logged into X | Phase 5 | Skip X, record `LOGIN EXPIRED: X` in Notion Notes, continue to LinkedIn |
 | Logged into LinkedIn | Phase 6 | Skip LinkedIn, record `LOGIN EXPIRED: LinkedIn` in Notion Notes, continue |
 | Neon source check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or allow the runner one scoped repair and a fresh pass; do not retry externally |
-| Cover image generation unavailable, timed out, invalid, or slug asset exists | Phase 2.5 | Log sanitized status only, fall back to `/images/blog/default-blog.webp`, continue text publication |
+| Cover image generation unavailable, timed out, invalid, or slug asset exists | Phase 2.5 | Log sanitized status only, fall back cleanly (no hero cover; dynamic OG card), continue text publication |
 | Exact approved article not live | Phases 4–6 | Hold social publishing; record safe failure and stop |
 | Browser backend unavailable | Phase 0 | Skip social posting phases (5-6), mark `generated` |
 
