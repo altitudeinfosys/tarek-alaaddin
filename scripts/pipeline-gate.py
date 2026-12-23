@@ -503,8 +503,11 @@ def approval_guard(path, slug, raw, phase):
         worker = runpy.run_path(str(Path(__file__).with_name("pipeline_approval.py")))
         try:
             worker["guard"](path.absolute(), slug, raw, phase)
+            return True
         except Exception:
             raise ValueError("Approval hold") from None
+    require(not phase.startswith("resume_"), "Pilot resume requires approval")
+    return False
 
 
 def main():

@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import runpy
 import sqlite3
+import subprocess
 import sys
 import time
 from urllib.error import HTTPError
@@ -117,27 +118,58 @@ def digest(value):
 
 
 def source(note):
-    """Bind the fields used from get_note. Never persist the note body."""
-    check(note["is_locked"] is False and note["is_archived"] is False and not note.get("deleted_at"))
+    """Bind the fields used from getNote. Never persist the note body."""
+    check(note["is_locked"] is False and note["is_archived"] is False and note["deleted_at"] is None)
     tags = note["tags"]
-    check(isinstance(tags, list) and "tarekalaaddin" in tags and "done" not in tags)
+    check(isinstance(tags, list) and all(isinstance(t, str) for t in tags))
+    check("tarekalaaddin" in tags and "done" not in tags)
     note_id = str(UUID(note["id"]))
     seconds(note["updated_at"])
     text = note["content"]
-    check(isinstance(text, str))
+    check(isinstance(text, str) and type(note["sync_version"]) is int)
     title = (note["title"] or "").strip()
     if not title or title == "Untitled":
         title = next((line for line in text.splitlines() if line.strip()), "").lstrip(" #*-")[:100].strip()
     check(title and title != "Untitled" and title.isprintable()
           and len(title.encode("utf-16-le")) <= 400)
-    revision = digest([note_id, note["updated_at"], note["title"], text, sorted(tags)])
+    revision = digest([note_id, note["updated_at"], note["sync_version"], note["title"], text, sorted(tags)])
     return {"id": note_id, "title": title, "revision": revision}
 
 
-def fresh_note():
-    # Read one private MCP result before acquiring a lock. Never use webhook data.
-    check(not sys.stdin.isatty())
-    return json.load(sys.stdin)["note"]
+def read_notes(note_id=None):
+    """Under the ledger lock, serialize even the client's rotating session refresh."""
+    client = Path(os.environ["BLOG_EXPANDNOTE_CLIENT"])
+    check(client.is_absolute() and client.is_file() and not client.stat().st_mode & 0o022)
+    nonce = str(uuid4())
+    cmd = ["node", str(Path(__file__).resolve().with_name("pipeline-expandnote.mjs")), str(client), nonce]
+    if note_id is not None:
+        cmd.append(str(UUID(note_id)))
+    env = {k: os.environ[k] for k in ("HOME", "PATH", "SUPABASE_URL", "SUPABASE_ANON_KEY",
+                                     "EXPANDNOTE_CREDENTIALS_PATH") if k in os.environ}
+    result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True,
+                            timeout=20, check=True, env=env, cwd=ROOT)
+    data = json.loads(result.stdout)
+    check(data["nonce"] == nonce and isinstance(data["notes"], list))
+    return data["notes"]
+
+
+def fresh_note(note_id):
+    rows = read_notes(note_id)
+    if not rows:
+        return {}  # Missing or ineligible. Latch a source hold for existing jobs.
+    note, = rows
+    check(note["id"] == note_id and note["deleted_at"] is None)
+    return note
+
+
+def inbox(db):
+    seen = {json.loads(row[0]).get("source", {}).get("id")
+            for row in db.execute("SELECT data FROM jobs")}
+    for note in sorted(read_notes(), key=lambda n: seconds(n["updated_at"])):
+        if note["id"] in seen or "done" in note["tags"]:
+            continue
+        topic = source(note)
+        print(topic["id"], topic["revision"])
 
 
 def verify(job):
@@ -186,7 +218,6 @@ def editorial_digest(report):
 
 def guard(path, slug, raw, phase):
     """Require a topic claim before models, then bind only gate-verified output."""
-    note = fresh_note() if phase in ("editorial", "cover", "push") else None
     with ledger() as db:
         job = load(db, path.parent.name)
         run = directory(job["id"])
@@ -195,22 +226,44 @@ def guard(path, slug, raw, phase):
             verify(job)
         else:
             authorized(job)
-        if phase in ("editorial", "cover", "push"):
-            unchanged(db, job, note)
-        if phase in ("editorial", "reviewed", "cover"):
+        if phase in ("editorial", "resume_editorial", "cover", "resume_cover", "neon", "push"):
+            unchanged(db, job, fresh_note(job["source"]["id"]))
+            authorized(job)  # The client read may have crossed the deadline.
+        if phase == "neon":
+            check(job.get("stage") == "editing" and not job["blog"])
+            return
+        if phase in ("editorial", "resume_editorial", "fable_failed", "neon_failed",
+                     "reviewed", "cover", "resume_cover", "cover_failed", "covered"):
             check(job.get("writing") and not job["blog"])
-            if phase == "editorial":
+            stage = job.get("stage")
+            retry = phase.startswith("resume_")
+            if retry:
+                check(not job.get("resumed"))
+            if phase in ("editorial", "resume_editorial"):
                 brief = hashlib.sha256(raw).hexdigest()
-                check(not job.get("editorial"))
-                if job.get("brief"):
-                    check(job["brief"] == brief and (run / "neon-retry.json").is_file())
+                checkpoint = run / "neon-retry.json"
+                check(not job.get("editorial") and not checkpoint.is_symlink())
+                if retry:
+                    check(stage in ("fable_failed", "neon_failed") and job["brief"] == brief)
+                    if stage == "neon_failed":
+                        check(hashlib.sha256(checkpoint.read_bytes()).hexdigest() == job["checkpoint"])
                 else:
-                    save(db, job, brief=brief)
+                    check(not stage and not job.get("brief"))
+                check(checkpoint.exists() == (stage == "neon_failed"))
+                save(db, job, brief=brief, stage="editing", resumed=retry)
+            elif phase in ("fable_failed", "neon_failed"):
+                check(stage == "editing")
+                save(db, job, stage=phase, checkpoint=hashlib.sha256(raw).hexdigest())
             elif phase == "reviewed":
-                check(job.get("brief") and not job.get("editorial"))
-                save(db, job, editorial=editorial_digest(json.loads(raw)))
-            else:
+                check(stage == "editing" and not job.get("editorial"))
+                save(db, job, stage="reviewed", editorial=editorial_digest(json.loads(raw)))
+            elif phase in ("cover", "resume_cover"):
+                check(stage == ("cover_failed" if retry else "reviewed"))
                 check(job["editorial"] == editorial_digest(json.loads(raw)))
+                save(db, job, stage="covering", resumed=retry or job["resumed"])
+            else:
+                check(stage == "covering")
+                save(db, job, stage=phase)
             return
         check(job["blog"] == "claimed" or (phase == "live" and job["blog"] == "live"))
         check(hashlib.sha256(raw).hexdigest() == job["hashes"]["review"])
@@ -394,7 +447,7 @@ def claim(db, job, target, note):
         check(not any(json.loads(row[0])["blog"] == "claimed"
                       for row in db.execute("SELECT data FROM jobs")))
         run = directory(job["id"])
-        check(job.get("editorial"))
+        check(job.get("editorial") and job.get("stage") in ("reviewed", "covered", "cover_failed"))
         job["hashes"] = fingerprint(run, job["slug"], editorial=job["editorial"])
     save(db, job, **{target: "claimed"})
 
@@ -501,12 +554,15 @@ def main():
     commands.add_parser("init")
     commands.add_parser("new")
     commands.add_parser("poll")
+    commands.add_parser("inbox")
     for name in ("submit", "start", "claim", "reconcile", "finish", "status", "retry"):
         cmd = commands.add_parser(name)
         cmd.add_argument("key")
         if name == "submit":
             cmd.add_argument("slug")
             cmd.add_argument("page")
+            cmd.add_argument("note_id", type=UUID)
+            cmd.add_argument("revision")
             cmd.add_argument("--confirm-public-topic", action="store_true", required=True)
             cmd.add_argument("--share", nargs="+", choices=list(SOCIAL), default=[])
             cmd.add_argument("--delay-hour", action="store_true")
@@ -523,18 +579,22 @@ def main():
         return
     if args.command == "poll":
         return poll_all()
-    needs_note = args.command in ("submit", "start", "claim") or (
-        args.command == "retry" and args.target == "send")
-    note = fresh_note() if needs_note else None
     with ledger() as db:
         if args.command == "new":
             path = ROOT / str(uuid4())
             path.mkdir(mode=0o700)
             print(path.name)
+        elif args.command == "inbox":
+            inbox(db)
         elif args.command == "submit":
+            note = fresh_note(str(args.note_id))
+            check(source(note)["revision"] == args.revision)
             submit(db, args.key, args.slug, args.page, note, share=args.share, delay=args.delay_hour)
         else:
             job = load(db, args.key)
+            needs_note = args.command in ("start", "claim") or (
+                args.command == "retry" and args.target == "send")
+            note = fresh_note(job["source"]["id"]) if needs_note else None
             if args.command == "start":
                 start(db, job, note)
             elif args.command == "claim":
@@ -548,7 +608,9 @@ def main():
             else:
                 state = job["state"]
                 if state == "approved" and job.get("writing") and not job["blog"]:
-                    state = "writing"
+                    state = job.get("stage", "writing")
+                    if state.endswith("_failed") and job.get("resumed"):
+                        state = "retry_exhausted"
                 if state == "approved" and job["blog"] == "live" and time.time() >= job["expires"]:
                     state = "finish_only"
                 print(state, *(job[t] if job[t] in (None, "claimed", "live", "omitted", "abandoned")

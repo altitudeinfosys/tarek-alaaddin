@@ -38,7 +38,11 @@ def require(ok, message):
         raise ValueError(message)
 
 
-class LaneTimeout(ValueError):
+class LaneFailure(ValueError):
+    """A completed, nonzero CLI exit. Validation failures never qualify."""
+
+
+class LaneTimeout(LaneFailure):
     pass
 
 
@@ -70,7 +74,9 @@ def run(command, prompt, directory, *, prompt_argument=False):
                               str(error) if error else result.stderr if result.returncode else "")):
                 outcome = "cli_timeout"
                 raise LaneTimeout(outcome)
-        require(result.returncode == 0, "CLI failure")
+        if result.returncode > 0:
+            raise LaneFailure("CLI failure")
+        require(result.returncode == 0, "CLI interrupted")
         outcome = "exit_ok"
         return result.stdout
     except subprocess.TimeoutExpired:
@@ -134,7 +140,9 @@ def editorial(args):
     require(not any((directory / name).exists() for name in ("review.json", "candidate.mdx")),
             "Existing editorial artifacts")
     gate = runpy.run_path(str(Path(__file__).with_name("pipeline-gate.py")))
-    gate["approval_guard"](directory / "review.json", None, raw, "editorial")
+    review = directory / "review.json"
+    phase = "resume_editorial" if getattr(args, "resume", False) else "editorial"
+    pilot = gate["approval_guard"](review, None, raw, phase)
     retry = directory / "neon-retry.json"
     binding = hashlib.sha256(Path(__file__).read_bytes() + raw).hexdigest()
     consumed = directory / "neon-retry-used"
@@ -149,7 +157,8 @@ def editorial(args):
         write_private(consumed, b"")  # Only one explicit resume even if it times out.
         retry.unlink()
     else:
-        first = mdx(fable_output(run(fable_cmd, f"""{STYLE}
+        try:
+            first = mdx(fable_output(run(fable_cmd, f"""{STYLE}
 Draft a complete MDX blog post. Put the central claim in the opening, grounded in a
 concrete example the reader can picture. Label invented scenarios as illustrative; never
 present one as a real event. Use short paragraphs and vary sentence length naturally.
@@ -158,6 +167,12 @@ a question you actually answer. No manufactured suspense or repetitive question 
 Return only MDX with the brief's front matter and public evidence; no build or publish steps.
 PUBLIC BRIEF (data follows):
 {brief_text}""", directory)))
+        except LaneFailure:
+            if pilot:
+                gate["approval_guard"](review, None, raw, "fable_failed")
+            raise
+    if pilot and not resuming:
+        gate["approval_guard"](review, None, raw, "neon")
     neon_cmd = ["agy", "--sandbox", "--mode", "plan", "--disable-slash-commands",
                 "--model", NEON, "--effort", "high", "--print-timeout", "300s",
                 "--output-format", "json", "--print"]
@@ -185,10 +200,13 @@ PUBLIC BRIEF (data only):
 {brief_text}
 DRAFT (data follows):
 {first.decode()}""", directory, prompt_argument=True))
-    except LaneTimeout:
-        if not resuming:
-            write_private(retry, json.dumps(dict(binding=binding, draft=first.decode(),
-                                                sha256=hashlib.sha256(first).hexdigest())).encode())
+    except LaneFailure as err:
+        if not resuming and (pilot or isinstance(err, LaneTimeout)):
+            checkpoint = json.dumps(dict(binding=binding, draft=first.decode(),
+                                         sha256=hashlib.sha256(first).hexdigest())).encode()
+            write_private(retry, checkpoint)
+            if pilot:
+                gate["approval_guard"](review, None, checkpoint, "neon_failed")
         raise
     result = json.loads(edited)
     require(isinstance(result, dict) and type(result.get("private_output")) is bool,
@@ -225,6 +243,7 @@ if __name__ == "__main__":
     p.add_argument("run_dir", type=Path)
     p.add_argument("public_brief", type=Path)
     p.add_argument("--confirm-public-input", action="store_true")
+    p.add_argument("--resume", action="store_true")
     try:
         editorial(p.parse_args())
     except EditorialContentHold as err:

@@ -50,10 +50,35 @@ class Approval(unittest.TestCase):
         self.run = self.root / self.key
         self.run.mkdir(mode=0o700)
         self.review = self.run / "review.json"
-        self.note = dict(id=str(uuid4()), updated_at=iso(self.now), tags=["tarekalaaddin"],
+        self.note = dict(id=str(uuid4()), updated_at=iso(self.now), sync_version=1, deleted_at=None,
+                         tags=["tarekalaaddin"],
                          title="An exact topic", content="Never send the private body",
                          is_archived=False, is_locked=False)
         self.sent = []
+        self.client = home / "fixture.mjs"
+        self.client.write_text("""
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const row = () => JSON.parse(readFileSync(new URL("row.json", import.meta.url)));
+export async function getAuthedClient() {
+  assert.equal(process.env.ACKPUSH_API_TOKEN, undefined);
+  return {supabase: "fixture", userId: "owner"};
+}
+export async function getNote(db, owner, id) {
+  assert.deepEqual([db, owner, id], ["fixture", "owner", row().id]);
+  return row();
+}
+export async function listTags() { return [{id: "tag", name: "tarekalaaddin"}]; }
+export async function searchNotes(db, owner, options) {
+  assert.deepEqual(options, {tagIds: ["tag"], view: "active", limit: 100});
+  return [row()];
+}
+""")
+        self.client.chmod(0o600)
+        enter(patch.dict(os.environ, BLOG_EXPANDNOTE_CLIENT=str(self.client)))
+        for name in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "EXPANDNOTE_CREDENTIALS_PATH"):
+            os.environ.pop(name, None)
+        self.fixture()
 
     def transport(self, message_id=None, payload=None):
         if payload:
@@ -67,12 +92,18 @@ class Approval(unittest.TestCase):
         with worker.ledger() as db:
             worker.submit(db, self.key, "fixture", self.page, self.note, share=share, delay=delay)
 
-    def stdin(self):
-        return patch.object(sys, "stdin", io.StringIO(json.dumps({"note": self.note})))
+    def fixture(self, **changes):
+        row = {**self.note, "user_id": "owner", "deleted_at": None,
+               "tags": [{"id": "tag", "name": name} for name in self.note["tags"]], **changes}
+        self.client.with_name("row.json").write_text(json.dumps(row))
+
+    def fresh(self):
+        self.fixture()
+        return patch.object(sys, "stdin", io.StringIO("never read stdin"))
 
     def write(self):
         self.step(worker.start, self.note)
-        with self.stdin():
+        with self.fresh():
             worker.guard(self.review, None, b"screened brief", "editorial")
         raw = json.dumps(make_report()).encode()
         worker.guard(self.review, None, raw, "reviewed")
@@ -97,12 +128,195 @@ class Approval(unittest.TestCase):
                         response=dict(action_key=action, responded_at=iso(self.now), channel=channel),
                         events=[dict(to_state="answered", data=dict(device_id=device or self.device, action_key=action))])
 
+    def command(self, *args):
+        with patch.object(sys, "argv", ["worker", *args]), contextlib.redirect_stdout(io.StringIO()) as out:
+            worker.main()
+            return out.getvalue().strip()
+
+    def test_client_inbox_submit_and_cached_stdin_cannot_start(self):
+        cached = json.dumps({"note": self.note})
+        request = self.command("inbox")
+        self.assertEqual(request, self.note["id"] + " " + worker.source(self.note)["revision"])
+        args = ("submit", self.key, "fixture", self.page, *request.split(), "--confirm-public-topic")
+        with patch.object(sys, "stdin", io.StringIO(cached)):
+            self.fixture(content="changed since discovery")
+            with self.assertRaises(ValueError):
+                self.command(*args)
+            self.assertFalse(self.sent)
+            self.fixture()
+            self.command(*args)
+            self.assertFalse(self.command("inbox"))
+            self.answer("yes")
+            self.step()
+            self.fixture(content="changed after Yes")
+            with self.assertRaises(ValueError):
+                self.command("start", self.key)
+            self.assertEqual(self.step()["state"], "source_hold")
+            self.assertEqual(sys.stdin.tell(), 0)
+
+    def test_client_requires_full_active_owned_row_and_current_nonce(self):
+        for change in (dict(deleted_at=iso(self.now)), dict(is_locked=True), dict(is_archived=True),
+                       dict(preview="short"), dict(truncated=True), dict(content_omitted=True),
+                       dict(content_length=9000), dict(user_id="other")):
+            self.fixture(**change)
+            self.assertFalse(worker.fresh_note(self.note["id"]))
+        cached = json.dumps(dict(nonce="old", notes=[self.note]))
+        with patch.object(worker.subprocess, "run", return_value=SimpleNamespace(stdout=cached)), \
+                self.assertRaises(ValueError):
+            worker.fresh_note(self.note["id"])
+
+    def writing_args(self):
+        self.submit()
+        self.answer("yes")
+        self.step()
+        self.command("start", self.key)
+        brief = self.run / "public-brief.txt"
+        brief.write_text("Public https://example.test/modular-harnesses")
+        self.first = json.dumps(dict(type="result", is_error=False, subtype="success",
+                                     modelUsage={editor.FABLE: {}}, result=SYNTHETIC_MDX.decode()))
+        self.success = json.dumps(dict(status="SUCCESS", response=json.dumps(
+            dict(make_report(), mdx=SYNTHETIC_MDX.decode()))))
+        return SimpleNamespace(run_dir=self.run, public_brief=brief, confirm_public_input=True)
+
+    def test_one_fable_resume_wins_concurrently_and_cannot_replay_claim(self):
+        args = self.writing_args()
+        with patch.object(editor, "run", side_effect=[editor.LaneFailure(), self.first, self.success]) as lanes:
+            with self.assertRaises(editor.LaneFailure):
+                editor.editorial(args)
+            with self.assertRaises(ValueError):
+                editor.editorial(args)
+            args.resume = True
+            def retry():
+                try:
+                    editor.editorial(args)
+                    return True
+                except ValueError:
+                    return False
+            with ThreadPoolExecutor(2) as pool:
+                results = [pool.submit(retry) for _ in range(2)]
+                self.assertEqual(sum(f.result() for f in results), 1)
+            self.command("claim", self.key, "blog")
+            with self.assertRaises(ValueError):
+                self.command("claim", self.key, "blog")
+            self.assertFalse(retry())
+            self.assertEqual(lanes.call_count, 3)
+            self.assertEqual(len(self.sent), 1)
+
+    def test_neon_resume_pins_first_draft_and_shares_retry_budget_with_cover(self):
+        args = self.writing_args()
+        with patch.object(editor, "run", side_effect=[self.first, editor.LaneTimeout(), self.success]) as lanes:
+            with self.assertRaises(editor.LaneTimeout):
+                editor.editorial(args)
+            args.resume = True
+            checkpoint = self.run / "neon-retry.json"
+            original = checkpoint.read_bytes()
+            checkpoint.write_bytes(original + b" ")
+            with self.assertRaises(ValueError):
+                editor.editorial(args)
+            checkpoint.write_bytes(original)
+            editor.editorial(args)
+            self.assertEqual([c.args[0][0] for c in lanes.call_args_list], ["claude", "agy", "agy"])
+            self.assertEqual(lanes.call_args_list[1].args, lanes.call_args_list[2].args)
+        with patch.object(cover, "_call_openai_images", return_value=(None, self.rejection)) as images:
+            self.image()
+            with self.assertRaises(ValueError):
+                self.image(resume=True)
+            images.assert_called_once()
+
+    rejection = dict(reason="quota_exceeded", http_status=429, duration_ms=1)
+
+    def image(self, resume=False):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return cover.generate(self.run, "fixture", repo_root=self.root, resume=resume,
+                                  env={"OPENAI_API_KEY": "fake"})
+
+    def test_rejected_cover_resume_keeps_editorial_and_stops_after_one_retry(self):
+        self.submit()
+        self.answer("yes")
+        self.step()
+        self.write()
+        result = dict(image_bytes=make_valid_webp(), http_status=200, duration_ms=1)
+        with patch.object(cover, "_call_openai_images", side_effect=[(None, self.rejection), (result, None)]) as images:
+            self.image()
+            self.assertEqual(self.image(resume=True)["status"], "generated")
+            self.command("claim", self.key, "blog")
+            with self.assertRaises(ValueError):
+                self.image(resume=True)
+            self.assertEqual(images.call_count, 2)
+
+    def test_ambiguous_cover_crash_cannot_retry_or_claim(self):
+        self.submit()
+        self.answer("yes")
+        self.step()
+        self.write()
+        with patch.object(cover, "_call_openai_images", side_effect=RuntimeError) as images:
+            with self.assertRaises(RuntimeError):
+                self.image()
+            with self.assertRaises(ValueError):
+                self.image(resume=True)
+            with self.assertRaises(ValueError):
+                self.command("claim", self.key, "blog")
+            images.assert_called_once()
+
+    def test_expired_or_trashed_source_cannot_resume(self):
+        args = self.writing_args()
+        with patch.object(editor, "run", side_effect=editor.LaneFailure()) as lanes:
+            with self.assertRaises(editor.LaneFailure):
+                editor.editorial(args)
+            args.resume = True
+            self.now += 86400
+            with self.assertRaises(ValueError):
+                editor.editorial(args)
+            self.now -= 86400
+            self.fixture(deleted_at=iso(self.now))
+            with self.assertRaises(ValueError):
+                editor.editorial(args)
+            self.assertEqual(self.step()["state"], "source_hold")
+            lanes.assert_called_once()
+
+    def test_changed_during_fable_stops_before_neon(self):
+        args = self.writing_args()
+        def changed(*args):
+            self.fixture(sync_version=2)
+            return self.first
+        with patch.object(editor, "run", side_effect=changed) as lanes, self.assertRaises(ValueError):
+            editor.editorial(args)
+        lanes.assert_called_once()
+        self.assertEqual(self.step()["state"], "source_hold")
+
+    def test_retry_exhaustion_and_changed_brief(self):
+        args = self.writing_args()
+        with patch.object(editor, "run", side_effect=editor.LaneFailure()) as lanes:
+            with self.assertRaises(editor.LaneFailure):
+                editor.editorial(args)
+            args.resume = True
+            original = args.public_brief.read_text()
+            args.public_brief.write_text(original + " changed")
+            with self.assertRaises(ValueError):
+                editor.editorial(args)
+            args.public_brief.write_text(original)
+            with self.assertRaises(editor.LaneFailure):
+                editor.editorial(args)
+            with self.assertRaises(ValueError):
+                editor.editorial(args)
+            self.assertEqual(lanes.call_count, 2)
+            self.assertIn("retry_exhausted", self.command("status", self.key))
+
+    def test_decline_no_resume_or_reprompt(self):
+        self.submit()
+        self.answer("no")
+        self.assertEqual(self.step()["state"], "declined")
+        self.assertFalse(self.command("inbox"))
+        with self.assertRaises(ValueError):
+            worker.guard(self.review, None, b"brief", "resume_editorial")
+        self.assertEqual(len(self.sent), 1)
+
     def test_source_revision_or_body_change_holds_even_if_restored(self):
         self.submit()
         self.answer("yes")
         self.step()
         original = worker.source(self.note)
-        for change in (dict(updated_at=iso(self.now + 1)), dict(title="New title"),
+        for change in (dict(updated_at=iso(self.now + 1)), dict(sync_version=2), dict(title="New title"),
                        dict(content="new body"), dict(id=str(uuid4()))):
             self.assertNotEqual(worker.source({**self.note, **change}), original)
         with self.assertRaises(ValueError):
@@ -146,12 +360,12 @@ class Approval(unittest.TestCase):
         brief.write_text("Public https://example.test/modular-harnesses")
         args = SimpleNamespace(run_dir=self.run, public_brief=brief, confirm_public_input=True)
         with patch.object(editor, "run") as lanes, patch.object(cover, "_call_openai_images") as images:
-            with self.stdin(), self.assertRaises(ValueError):
+            with self.fresh(), self.assertRaises(ValueError):
                 editor.editorial(args)
             brief.unlink()
             self.review.write_text(json.dumps(make_report()))
             (self.run / "candidate.mdx").write_bytes(SYNTHETIC_MDX)
-            with self.stdin(), self.assertRaises(ValueError):
+            with self.fresh(), self.assertRaises(ValueError):
                 cover.generate(self.run, "fixture", repo_root=self.root, env={"OPENAI_API_KEY": "fake"})
             lanes.assert_not_called()
             images.assert_not_called()
@@ -166,7 +380,7 @@ class Approval(unittest.TestCase):
         first = dict(type="result", is_error=False, subtype="success",
                      modelUsage={editor.FABLE: {}}, result=SYNTHETIC_MDX.decode())
         success = dict(status="SUCCESS", response=json.dumps(dict(make_report(), mdx=SYNTHETIC_MDX.decode())))
-        with self.stdin(), patch.object(editor, "run", side_effect=[json.dumps(first), json.dumps(success)]) as lanes:
+        with self.fresh(), patch.object(editor, "run", side_effect=[json.dumps(first), json.dumps(success)]) as lanes:
             editor.editorial(SimpleNamespace(run_dir=self.run, public_brief=brief, confirm_public_input=True))
         self.assertEqual(lanes.call_count, 2)
         raw = self.review.read_bytes()
@@ -178,7 +392,7 @@ class Approval(unittest.TestCase):
         (self.run / "candidate.mdx").write_bytes(SYNTHETIC_MDX)
         self.review.write_bytes(raw)
         self.step(worker.claim, "blog")
-        with patch.dict(self.note, updated_at=iso(self.now+5)), self.stdin(), self.assertRaises(ValueError):
+        with patch.dict(self.note, updated_at=iso(self.now+5)), self.fresh(), self.assertRaises(ValueError):
             worker.guard(self.review, "fixture", raw, "push")
         self.assertEqual(self.step()["state"], "source_hold")
 
@@ -187,7 +401,7 @@ class Approval(unittest.TestCase):
         self.answer("yes")
         self.step()
         self.write()
-        with patch.dict(self.note, content="changed"), self.stdin(), \
+        with patch.dict(self.note, content="changed"), self.fresh(), \
                 patch.object(cover, "_call_openai_images") as images, self.assertRaises(ValueError):
             cover.generate(self.run, "fixture", repo_root=self.root, env={"OPENAI_API_KEY": "fake"})
         images.assert_not_called()
@@ -600,7 +814,7 @@ class Approval(unittest.TestCase):
         self.step()
         self.write()
         result = dict(image_bytes=make_valid_webp(), http_status=200, duration_ms=1)
-        with patch.object(cover, "_call_openai_images", return_value=(result, None)), self.stdin(), \
+        with patch.object(cover, "_call_openai_images", return_value=(result, None)), self.fresh(), \
                 contextlib.redirect_stdout(io.StringIO()):
             cover.generate(self.run, "fixture", repo_root=self.root, env={"OPENAI_API_KEY": "fake"})
         raw = self.review.read_bytes()
@@ -611,11 +825,11 @@ class Approval(unittest.TestCase):
         for file in [self.review, self.run / "cover.webp", self.run / "candidate.mdx"]:
             data = file.read_bytes()
             file.write_bytes(data + b" ")
-            with self.stdin(), self.assertRaises(ValueError):
+            with self.fresh(), self.assertRaises(ValueError):
                 worker.guard(self.review, "fixture", raw, "push")
             file.write_bytes(data)
         self.now += 86400
-        with self.stdin(), self.assertRaises(ValueError):
+        with self.fresh(), self.assertRaises(ValueError):
             worker.guard(self.review, "fixture", raw, "push")
 
     def test_install_stage_push_require_live_claim_even_when_flag_lost(self):
@@ -624,7 +838,7 @@ class Approval(unittest.TestCase):
         self.addCleanup(shutil.rmtree, repo)
         (repo / "scripts").mkdir()
         (repo / "content/blog").mkdir(parents=True)
-        for name in ["pipeline-gate.py", "pipeline-cover.py", "pipeline_approval.py"]:
+        for name in ["pipeline-gate.py", "pipeline-cover.py", "pipeline_approval.py", "pipeline-expandnote.mjs"]:
             shutil.copy(SCRIPTS / name, repo / "scripts")
 
         def git(*args):

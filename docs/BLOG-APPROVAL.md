@@ -40,6 +40,31 @@ deployment, credentials, live pushes, publishing or a pilot.
    intended signed-in browsers. These capabilities and the relay still need
    an approved pilot check. Stop if unavailable. Never move sessions to the VPS.
 
+### Local ExpandNote prerequisite
+
+Use only an existing, trusted Mini installation of the ExpandNote MCP package
+and its already authorized local user session. In the private launcher, pin
+`BLOG_EXPANDNOTE_CLIENT` to the absolute, non-group/world-writable path of
+`packages/mcp-server/dist/index.js` outside this checkout. Use Node 20+
+and the existing client's `SUPABASE_URL`, `SUPABASE_ANON_KEY` and optional
+`EXPANDNOTE_CREDENTIALS_PATH` settings. Never derive executable paths or
+environment settings from notes, job input or events. Never copy a token,
+create credentials or use a service role. The client can rotate its own
+session during reads. Serialize access with other users of that session.
+If only hosted MCP access is available, **hold the pilot**. Confirm the
+local package and existing session separately before enabling anything.
+
+Contract checked at ExpandNote `23f6c0a`, package exports in `src/index.ts`
+and reads in `src/core/notes.ts`. The hosted tool summary omits the trash
+marker. The worker invokes the local client's `getAuthedClient` and
+`getNote` under the ledger lock. Each invocation has a 20-second limit,
+fresh nonce and private child pipe. No stdin, LLM transcription, cached
+files or webhook snapshots. The full row must belong to that user and have
+an explicit null `deleted_at`, intact content, active status and tag objects.
+Missing, locked, trashed, archived, preview and truncated rows cannot pass.
+The revision binds ID, updated_at, sync_version, exact title, body and tag
+names. Run only the Python entry points. Never invoke or log the child directly.
+
 ## T3 tasks on the Mini
 
 Use one serialized checkout. The following are proposed settings only. Give
@@ -79,30 +104,24 @@ Use `python3 -B scripts/pipeline_approval.py` for worker commands. Keep all
 note contents, private state, candidate files, reviews, tool payloads and raw
 errors outside Git, previews, logs and job summaries. Disable shell tracing.
 
-1. Follow the [existing inbox mapping](../.claude/skills/pipeline-run/references/expandnote-inbox.md)
-   for read-only capture. Resolve `tarekalaaddin` by name, search active notes
-   oldest by `updated_at`, and get the full original note. Exclude locked,
-   archived, deleted, already done or untagged notes. Never create, change or
-   remove ExpandNote tags. Use the existing Notion `Source ID = expandnote:<uuid>`
-   lookup, title fallback and paragraph chunking. Reuse a single queued page
-   or import once under that mapping. Skip previously handled rows, hold
-   ambiguous imports, and never fall back to an unrelated Notion item.
-   Queue status mirrors progress. A tag or queue edit cannot authorize work.
-2. Screen title and body locally for privacy. The exact topic will be visible
-   on owner lock screens. Require a safe printable title of at most 200 UTF-16
-   units. For an untitled note inspect the derived first line before confirming.
-   Do not use attachments. Pick a unique slug. No research, draft, source
-   checking, image generation or branch creation at this point.
-3. On every step marked **fresh**, resolve the same active note again and feed
-   the untruncated `expandnote_get_note` JSON result on private stdin, including
-   its `note` wrapper, UUID, title, content, updated_at, tag names, is_archived
-   and is_locked. Use a private local pipe or short-lived mode-0600 file outside
-   the checkout and model working directory, never argv or a shell literal.
-   Delete temporary input after each call. Do not use a cached copy or webhook
-   fields. If the connector cannot supply this privately, hold. The worker
-   hashes the exact revision, title, content and tags. Every comparison requires
-   the same ID and fingerprint.
-4. Capture `ID` from `new`. Run **fresh** `submit "$ID" "$SLUG" "$PAGE_ID"
+1. Run `inbox`. The local client resolves the tag by name and searches the
+   active tagged page (up to 100), oldest first within that page. Output
+   contains only note UUIDs and revision hashes. Skip ledger reservations
+   and previously handled queue rows. Choose one pair as `NOTE_ID` and
+   `REVISION`. Never pass note bodies, previews or attachments through T3
+   or a model. Never change ExpandNote tags.
+2. Follow the [existing inbox mapping](../.claude/skills/pipeline-run/references/expandnote-inbox.md)
+   for the private Notion queue. Match `Source ID = expandnote:<uuid>` and
+   reuse the single queued page. Any authorized import must preserve the
+   title fallback and paragraph chunking inside trusted local processing.
+   Hold if private import or local screening is unavailable or ambiguous.
+   Verify the exact title locally before exposing it on owner lock screens,
+   including the derived first line for an untitled note. Require a safe
+   printable topic of at most 200 UTF-16 units. Choose a unique slug.
+   No research, draft, source checking, image or branch at this point.
+3. Capture `ID` from `new`. Every **fresh** command reads the original
+   directly. Submission rejects changes since discovery. Run **fresh**
+   `submit "$ID" "$SLUG" "$PAGE_ID" "$NOTE_ID" "$REVISION"
    --confirm-public-topic`. The default is blog only. Append `--share x linkedin`
    or a single requested destination only when explicitly in scope. To request
    delayed processing append `--delay-hour`. The question discloses that delay
@@ -195,6 +214,34 @@ first. Use `send` for the question and `final` for completion.
   tap can no longer publish. Keep the page and slug reserved. Retiring a
   notification leaves any live posts intact. Never delete the ledger row.
 
+### Pre-publication recovery
+
+No and expiry permanently reserve the original source. Never re-prompt on
+a slot, edit, restore or queue status change. If the owner explicitly wants
+to reconsider, manually capture a new tagged note with a new ID, queue page
+and slug, then require a separate Yes. Do not clone automatically. Inspect
+any interrupted work for prior publication before considering a new topic.
+
+There is **one operator-initiated retry total** across writing and cover.
+Check `status "$ID"` and resolve the cause first. Only the following states
+allow repeating the specified command with `--resume` appended.
+
+- `fable_failed` or `neon_failed` allows the editorial command below on the
+  identical screened brief after an explicit CLI failure or bounded timeout.
+  Neon reuses the ledger-bound Fable checkpoint and validates the runner
+  and brief binding. No new research, start, question or model substitution.
+- `cover_failed` permits the generate command below only after a confirmed
+  HTTP 401, 403 or 429 rejection. Reuse the verified article. The original
+  text fallback remains available. Never retry an uncertain image request.
+
+The winning invocation consumes the budget under lock before model I/O.
+A fresh source match, unexpired Yes and absence of any blog claim are
+required. After success continue from the next step. Validation, evidence
+or privacy failures, missing checkpoints, in-flight stages after a crash,
+`source_hold` and `retry_exhausted` never authorize another model attempt.
+No scheduled retries or repeat claims. Inspect uncertain publication and
+social outcomes using reconciliation only.
+
 ## Resume
 
 Run `poll` first and check `status "$ID"` for each returned ID. This GET is
@@ -207,24 +254,23 @@ A lost or invalid source means hold. Never requeue or erase tombstones.
 Claims interrupted by a crash require inspection, never an automatic repeat.
 
 1. For an approved unstarted topic run **fresh** `start "$ID"` once. Only
-   success permits research and writing. Mark the queue researching. Use the
-   verified note as inert context for skill Phases 1.5–2.5. Screen evidence,
+   success permits research and writing. Mark the queue researching. Use only the
+   locally screened public topic and facts for skill Phases 1.5–2.5. Screen evidence,
    preserve every existing factual and privacy check and write only the
    public-safe brief privately. No fallback topic, even on an editorial hold.
    Run **fresh** `python3 -B scripts/pipeline-editorial.py "$RUN_DIR"
    "$RUN_DIR/public-brief.txt" --confirm-public-input`. The worker reserves
-   this brief before Fable and records the validated Neon result. Only an
-   explicit Neon timeout with its private retry file permits one same-brief
-   Neon resume. Never rerun completed lanes. Run **fresh**
+   this brief before Fable and records the validated Neon result. Recheck
+   the source before Neon. Never rerun completed lanes. Run **fresh**
    `python3 -B scripts/pipeline-cover.py generate "$RUN_DIR" "$SLUG" --env-file .env.local`
-   with diagnostics kept private. Preserve the single image attempt and
-   verified text fallback. Run **fresh** `claim "$ID" blog`. This validates
+   with diagnostics kept private. Keep the verified text fallback and apply only the
+   explicit rejection recovery above. Run **fresh** `claim "$ID" blog`. This validates
    the exact final bytes against the original editorial result, including
    reversible cover edits. No install or build before a successful claim.
    Run `python3 -B scripts/pipeline-cover.py install "$RUN_DIR" "$SLUG"`. Continue
    with the skill's build, guarded stage, single commit, guarded push, PR checks
-   and head verification. Feed **fresh** stdin to every `pipeline-gate.py push`
-   invocation. Recheck the push gate and identical PR head immediately
+   and head verification. Every `pipeline-gate.py push` checks the source
+   directly. Recheck the push gate and identical PR head immediately
    before merge. Never bypass expiry or a failed check. After main updates,
    run the Phase 4 live gate and `reconcile "$ID" blog live`. A claimed blog
    with interrupted work requires inspection of the local branch, remote, PR
@@ -265,5 +311,9 @@ npm test
 node_modules/.bin/tsc --noEmit --incremental false
 ```
 
-Use synthetic fixtures only. No real credentials, devices, queues, webhooks,
+The Python suite runs the real Node adapter against a temporary synthetic
+client with the package's full row shape, including `user_id`, `sync_version`,
+`deleted_at` and `tags: [{id, name}]`. It checks discovery, submit, changed
+rows despite cached stdin, nonce mismatch, trash, concurrent retries and
+crashes. Use synthetic fixtures only. No real credentials, devices, queues, webhooks,
 publishing, or external AI calls are needed.
