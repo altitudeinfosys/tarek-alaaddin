@@ -8,6 +8,8 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import threading
+from urllib.error import HTTPError
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -154,10 +156,174 @@ class Approval(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.step()
         self.answer("publish_now")
-        self.msg["deliveries"][0]["status"] = "sent"
+        self.msg["response"]["channel"] = "web"
+        with self.assertRaises(ValueError):
+            self.step()
+        self.msg["state"] = "sent"
+        self.msg["deliveries"] = []
         self.assertEqual(self.step()["state"], "waiting")
         self.msg["state"] = "failed"
         self.assertEqual(self.step()["state"], "closed")
+
+    def test_native_event_without_expo_receipt_and_server_skew(self):
+        self.submit()
+        self.answer("publish_now")
+        self.msg.pop("deliveries")
+        for changes in ({"created_at": iso(self.now - 121)}, {"expires_at": iso(self.now + 86401)},
+                        {"events": []}, {"events": self.msg["events"] * 2}):
+            with patch.dict(self.msg, changes), self.assertRaises(ValueError):
+                self.step()
+        for delta in (-61, 121):
+            with patch.dict(self.msg["response"], responded_at=iso(self.now + delta)), self.assertRaises(ValueError):
+                self.step()
+        self.msg["created_at"] = iso(self.now - 60)
+        self.msg["response"]["responded_at"] = iso(self.now - 30)
+        self.assertEqual(self.step()["state"], "approved")
+        self.step(worker.claim, "blog")
+        self.step()
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+
+    def test_fast_server_never_advances_due_or_extends_expiry(self):
+        self.submit()
+        self.answer("publish_now")
+        self.now += 86350
+        self.msg["response"]["responded_at"] = self.msg["expires_at"]
+        with self.assertRaises(ValueError):
+            self.step()
+        self.msg["response"]["responded_at"] = iso(self.now + 25)
+        self.assertEqual(self.step()["due"], self.now + 25)
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+        self.now += 50
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+
+    def test_lock_collision_waits_for_release_then_guard_resumes_once(self):
+        self.submit()
+        self.answer("publish_now")
+        self.step()
+        self.step(worker.claim, "blog")
+        with (self.root / "lock").open("a") as lock:
+            worker.fcntl.flock(lock, worker.fcntl.LOCK_EX)
+            with patch.object(worker, "LOCK_WAIT", 0), self.assertRaises(TimeoutError):
+                self.step()
+            release = threading.Timer(0.15, worker.fcntl.flock, args=(lock, worker.fcntl.LOCK_UN))
+            release.start()
+            try:
+                worker.guard(self.review, "fixture", self.review.read_bytes(), "stage")
+            finally:
+                release.join()
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+        self.assertEqual(len(self.sent), 1)
+
+    def test_real_http_rejection_classification(self):
+        adapter = load_module("adapter", SCRIPTS / "pipeline_approval.py")
+        with patch.object(adapter, "build_opener") as opener:
+            for status, reason, expected in [(429, "send_rate_limit", adapter.Rejected),
+                                             (429, "monthly_limit", adapter.Rejected),
+                                             (429, "proxy", HTTPError), (503, "send_rate_limit", HTTPError)]:
+                body = io.BytesIO(json.dumps({"error": reason}).encode())
+                opener.return_value.open.side_effect = HTTPError("https://example.test", status, "", {}, body)
+                with self.assertRaises(expected):
+                    adapter.api(payload={"title": "synthetic"})
+
+    def test_rejected_second_prompt_allows_one_controlled_retry(self):
+        self.submit()
+        self.answer("more")
+        first = self.msg
+        self.api.side_effect = [first, worker.Rejected()]
+        with self.assertRaises(worker.Rejected):
+            self.step()
+        self.assertEqual(self.step()["state"], "send_rejected")
+        with self.assertRaises(ValueError):
+            self.step(worker.retry, "send")
+        self.now += 60
+        self.api.side_effect = self.transport
+        self.assertEqual(self.step(worker.retry, "send")["generation"], 2)
+        self.assertEqual(self.sent[1], self.api.call_args_list[-2].kwargs["payload"])
+        with self.assertRaises(ValueError):
+            self.step(worker.retry, "send")
+        self.msg = first
+        with self.assertRaises(ValueError):
+            self.step()
+
+    def test_retry_limit_and_retired_send_keep_tombstones(self):
+        self.api.side_effect = worker.Rejected()
+        with self.assertRaises(worker.Rejected):
+            self.submit()
+        self.now += 60
+        with self.assertRaises(worker.Rejected):
+            self.step(worker.retry, "send")
+        self.now += 60
+        with self.assertRaises(ValueError):
+            self.step(worker.retry, "send")
+        self.step(worker.reconcile, "send", "retired")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.submit()
+        self.assertEqual(self.api.call_count, 2)
+
+    def test_unknown_send_requires_matching_get_then_fresh_poll(self):
+        self.api.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            self.submit()
+        payload = self.api.call_args.kwargs["payload"]
+        self.transport(payload=payload)
+        self.answer("publish_now")
+        self.api.side_effect = self.transport
+        with self.assertRaises(ValueError):
+            self.step(worker.retry, "send")
+        with patch.dict(self.msg, metadata={}), self.assertRaises(ValueError):
+            self.step(worker.reconcile, "send", self.msg["id"])
+        self.assertEqual(self.step(worker.reconcile, "send", self.msg["id"])["state"], "waiting")
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+        self.assertEqual(self.step()["state"], "approved")
+        self.assertEqual(sum("payload" in c.kwargs for c in self.api.call_args_list), 1)
+
+    def publish_blog(self):
+        self.submit()
+        self.answer("publish_now")
+        self.step()
+        self.step(worker.claim, "blog")
+        self.step(worker.reconcile, "blog", "live")
+
+    def test_expired_live_finish_only_never_starts_social_or_guesses_claim(self):
+        self.publish_blog()
+        self.step(worker.claim, "x")
+        self.now += 86401
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "linkedin")
+        with self.assertRaises(ValueError):
+            self.step(worker.finish)
+        link = "https://x.com/example/status/123"
+        self.step(worker.reconcile, "x", link)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            worker.poll_all()
+        self.assertEqual(out.getvalue().strip(), self.key)
+        self.assertEqual(self.step(worker.finish)["linkedin"], "omitted")
+        self.assertIn(link, self.sent[-1]["body"])
+        self.assertIn("LinkedIn was not posted", self.sent[-1]["body"])
+        with self.assertRaises(ValueError):
+            self.step(worker.finish)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_final_rejection_rechecks_live_before_single_retry(self):
+        self.publish_blog()
+        self.now += 86400
+        self.api.side_effect = worker.Rejected()
+        with self.assertRaises(worker.Rejected):
+            self.step(worker.finish)
+        self.assertEqual(self.step()["state"], "final_rejected")
+        self.now += 60
+        self.api.side_effect = self.transport
+        with patch.dict(worker.GATE, verify_live=lambda *a, **kw: worker.check(False)), self.assertRaises(ValueError):
+            self.step(worker.retry, "final")
+        self.assertEqual(self.step(worker.retry, "final")["state"], "done")
+        self.assertEqual(self.sent[-1]["body"].count("was not posted"), 2)
+        with self.assertRaises(ValueError):
+            self.step(worker.retry, "final")
 
     def test_private_gate_stale_article_review_and_cover(self):
         result = dict(image_bytes=make_valid_webp(), http_status=200, duration_ms=1)
@@ -260,6 +426,15 @@ class Approval(unittest.TestCase):
             self.step(worker.finish)
         self.assertEqual(self.step()["state"], "final_unknown")
         self.assertEqual(self.api.call_count, 3)
+        self.transport(payload=self.api.call_args.kwargs["payload"])
+        self.api.side_effect = self.transport
+        with self.assertRaises(ValueError):
+            self.step(worker.retry, "final")
+        self.msg["actions"] = []
+        with patch.dict(self.msg, body="mismatch"), self.assertRaises(ValueError):
+            self.step(worker.reconcile, "final", self.msg["id"])
+        self.assertEqual(self.step(worker.reconcile, "final", self.msg["id"])["state"], "done")
+        self.assertEqual(sum("payload" in c.kwargs for c in self.api.call_args_list), 2)
 
     def test_disabled_and_unknown_send_never_retried(self):
         with patch.dict(os.environ, BLOG_APPROVAL="0"), self.assertRaises(ValueError):
@@ -271,6 +446,12 @@ class Approval(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.submit()
         self.assertEqual(self.api.call_count, 1)
+        self.step(worker.reconcile, "send", "retired")
+        with self.assertRaises(ValueError):
+            self.step(worker.retry, "send")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.submit()
+        self.assertEqual(self.step()["state"], "send_retired")
 
     def test_noon_approval_crash_partial_reconciliation_and_final_outbox(self):
         self.submit()
@@ -301,7 +482,8 @@ class Approval(unittest.TestCase):
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(self.step(worker.finish)["state"], "done")
         self.assertNotIn("actions", self.sent[-1])
-        self.assertEqual(self.sent[-1]["body"].splitlines(), [worker.GATE["LIVE"] + "/blog/fixture", link])
+        self.assertEqual(self.sent[-1]["body"].splitlines(),
+                         [worker.GATE["LIVE"] + "/blog/fixture", link, "LinkedIn was not posted"])
         with self.assertRaises(ValueError):
             self.step(worker.finish)
         self.assertEqual(len(self.sent), 2)

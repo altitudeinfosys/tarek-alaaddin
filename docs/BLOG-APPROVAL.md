@@ -35,7 +35,7 @@ deployment, credentials, live pushes, publishing or a pilot.
    one-shot `python3 -B scripts/pipeline_approval.py poll` every 5 minutes. Only
    when it prints due run IDs invoke `/pipeline-run approval-resume` for one of them.
    Never wait for a tap inside a job. No inbound Mini port. Actual times include
-   polling, delivery receipt and build latency. Disable both jobs to pause. Keep
+   polling and build latency. Disable both jobs to pause. Keep
    the ledger and reconcile all in-flight work before returning to legacy mode.
 
 ## Prepare
@@ -93,9 +93,16 @@ Contract checked against AckPush `b85a0a8a`, functions `api/messages.ts`,
 `api/store.ts`, `_shared/webhooks.ts` and the actions/webhooks migration.
 POST `/v1/messages` deduplicates only live messages. GET `/v1/messages/:id`
 is scoped to the sending app and lacks a direct recipient ID. Require the pinned
-device in the matching answered event and a delivered receipt for that device,
-the native response, expected buttons, message ID, correlation, generation and
-deadline. A sent ticket alone is insufficient. The local run binds these to the
+device in the single matching answered event, native `app_action` response,
+expected buttons, message ID, correlation, generation and deadline.
+`api/actions.ts` authenticates a device token and allowlists tap metadata.
+`apply_action` checks the active device's recipient against the message and
+records the server-derived device ID and action. This proves a native answer
+even when the separate Expo receipt is absent. Neither a delivery ticket nor
+a web answer grants approval. Allow up to 120 seconds of clock skew between
+the Mini and server. Server creation must precede or equal response time.
+Never extend expiry or advance a delayed due time to compensate for skew.
+The local run binds these to the
 SHA-256 of the final MDX, raw review and optional cover. The existing gate also
 verifies the reversible editorial binding. Never use webhook content as permission.
 
@@ -103,8 +110,45 @@ The site verifies raw HMAC and ±300 s skew, matches the signed delivery ID to
 `AckPush-Delivery`, and inserts only message UUID and event kind under
 `blog-receipt:whd_<number>` before 204. The primary key absorbs retries. Disabled
 or unavailable storage returns 503. Polling works independently of this audit trail.
-Keep receipts through the 24-hour provider retry window and follow the site's
-approved retention policy. No automatic deletion.
+For a missed resume, an authorized website operator can check receipt times
+and event types in Neon. Bind `$1` to the expected message UUID from the
+private Mini ledger. The GET response need not expose a webhook delivery ID.
+
+```sql
+SELECT updated_at, value::jsonb ->> 'event' AS event
+FROM app_settings
+WHERE CASE WHEN key LIKE 'blog-receipt:%'
+           THEN value::jsonb ->> 'message' = $1 ELSE false END
+ORDER BY updated_at DESC;
+```
+
+A matching receipt confirms website persistence. Check the Mini timer, GET
+result and ledger next. If absent, check the app's delivery attempts and
+receiver configuration. A half-enabled setup retries 503s for up to 24 hours.
+The receipt never wakes the Mini or grants a claim. One-shot app-scoped GET
+polling works even during a receiver outage. No Mini database access is needed.
+Keep receipts through the retry window under the site's retention policy.
+
+### Send recovery
+
+Only the operator may use the following worker commands. Check `status "$ID"`
+first. Use `send` for either approval generation and `final` for completion.
+
+- `send_rejected` or `final_rejected` means AckPush explicitly rejected the
+  request before enqueueing. Fix the cause or wait for quota reset. After at
+  least 60 seconds, `retry "$ID" send` or `retry "$ID" final` allows one
+  retry per generation or final notification, preserving the dedupe key.
+  An expired prompt cannot be retried. A final retry rechecks the live digest.
+- `send_unknown` or `final_unknown` includes lost responses, timeouts, 5xx and
+  unrecognized errors. Never retry. If the message UUID is available in
+  private app history, verify the run and generation before attaching it. Run `reconcile "$ID" send "$MESSAGE_ID"` or
+  `reconcile "$ID" final "$MESSAGE_ID"`. The worker checks the app-scoped
+  GET against the job. A matched prompt returns to waiting for a fresh poll.
+  A matched final notification records completion without sending again.
+- To permanently stop a rejected or uncertain send, use
+  `reconcile "$ID" send retired` or `reconcile "$ID" final retired`. A late
+  tap can no longer publish. Keep the page and slug reserved. Retiring a
+  notification leaves any live posts intact. Never delete the ledger row.
 
 ## Resume
 
@@ -113,6 +157,9 @@ the ID is still due via `poll`, then check `status "$ID"`. Never run intake,
 editorial, cover generation or automatic error recovery during resume. Stop on
 any unexpected state or nonzero exit. Claims are durable **before** external work.
 A claim is never a lease. Only the invocation that won it may perform the operation.
+The worker waits up to 30 seconds for the lock and releases it between polled
+jobs. On prolonged contention inspect status before resuming. Never replay a
+claimed operation. When status shows `finish_only`, go straight to step 3.
 
 1. For an unclaimed blog, run `claim "$ID" blog`. Set the same run and report paths
    as above. Read slug and page privately from `$RUN_DIR/publication.json`.
@@ -138,13 +185,14 @@ A claim is never a lease. Only the invocation that won it may perform the operat
    instead of a URL only for confirmed non-posting, e.g. expired login. On
    ambiguity leave claimed and inspect history on recovery, never click again.
    Skip completed targets. No fresh claims after expiry.
-3. Once both social outcomes are known run `finish "$ID"`. It checks the live
-   digest again and sends one action-free notification with only the canonical
-   article and successful permalinks. Finalize Notion as done or posted-partial
-   according to actual outcomes, preserving login warnings. If a prompt or final
-   send is uncertain (`send_unknown`, `final_unknown`), check provider history
-   privately and escalate. Never retry a POST or clear a claim on a timer.
-   The pilot favors a missed notification over duplicate sends.
+3. Run `finish "$ID"` once both outcomes are known. After expiry an already
+   live job can still finish. Unclaimed platforms count as omitted. A claimed
+   platform still requires reconciliation before completion, even after expiry.
+   Do not start a post. The worker rechecks the live digest and sends one
+   action-free notification with the canonical article, verified permalinks
+   and explicit non-posting notices. Finalize Notion as done or posted-partial
+   according to actual outcomes, preserving login warnings. For an interrupted
+   notification use the send recovery procedure above.
 
 ## Offline verification
 

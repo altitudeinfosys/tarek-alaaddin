@@ -12,9 +12,12 @@ import runpy
 import sqlite3
 import sys
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 from uuid import UUID, uuid4
 
+CLOCK_SKEW = 120
+LOCK_WAIT = 30
 ROOT = Path.home() / ".blog-approvals"
 GATE = runpy.run_path(str(Path(__file__).with_name("pipeline-gate.py")))
 COVER = runpy.run_path(str(Path(__file__).with_name("pipeline-cover.py")))
@@ -56,7 +59,15 @@ def ledger():
     # Serialize short worker invocations, including the claim-before-send boundary.
     # Never hold a transaction or lock waiting for a human or a publisher.
     with (ROOT / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        deadline = time.monotonic() + LOCK_WAIT
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Ledger busy") from None
+                time.sleep(0.1)
         file = ROOT / "jobs.sqlite"
         check(file.is_file() and not file.is_symlink())
         with closing(sqlite3.connect(file.as_uri() + "?mode=rw", uri=True)) as db:
@@ -119,6 +130,10 @@ def device():
     return str(UUID(os.environ["BLOG_APPROVAL_DEVICE_ID"]))
 
 
+class Rejected(ValueError):
+    """AckPush explicitly rejected this POST before enqueueing."""
+
+
 def api(message_id=None, payload=None):
     url = "https://ackpush.com/v1/messages"
     if message_id:
@@ -127,7 +142,21 @@ def api(message_id=None, payload=None):
     check(token.strip())
     req = Request(url, data=json.dumps(payload).encode() if payload else None,
                   headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
-    with build_opener(GATE["NoRedirects"]()).open(req, timeout=10) as res:
+    try:
+        response = build_opener(GATE["NoRedirects"]()).open(req, timeout=10)
+    except HTTPError as error:
+        # Only known API rejections. Proxy errors, unrecognized bodies, 5xx,
+        # malformed successes and lost responses leave the durable unknown state.
+        with error:
+            if payload and error.code in (400, 401, 409, 429):
+                body = json.loads(error.read(4096))
+                if (error.code, body.get("error")) in {
+                    (400, "invalid_request"), (401, "unauthorized"), (409, "no_recipient"),
+                    (429, "send_rate_limit"), (429, "monthly_limit"),
+                } and "id" not in body:
+                    raise Rejected() from None
+        raise
+    with response as res:
         check(res.status == (201 if payload else 200))
         return json.loads(res.read(1_000_000))
 
@@ -139,6 +168,17 @@ def envelope(job):
             "metadata": {"source": "blog-approval", "ref": ref, "generation": generation}}
 
 
+def send(db, job, kind, body, **changes):
+    # Provider deduplication ends at settlement. Commit uncertainty before I/O.
+    save(db, job, state=kind + "_unknown", **changes)
+    try:
+        result = api(payload=body)
+    except Rejected:
+        save(db, job, state=kind + "_rejected", retry_after=time.time() + 60)
+        raise
+    return str(UUID(result["id"]))
+
+
 def prompt(db, job):
     verify(job)
     check(time.time() < job["expires"] and os.getenv("ACKPUSH_API_TOKEN", "").strip())
@@ -146,10 +186,8 @@ def prompt(db, job):
             "body": "Review this private run on the Mini before approving blog and social posts.",
             "actions": ACTIONS[job["generation"]],
             "expires_at": datetime.fromtimestamp(job["expires"], timezone.utc).isoformat()}
-    # Provider deduplication ends at settlement. An ambiguous POST stays held.
-    save(db, job, state="send_unknown", message=None, sent=time.time())
-    result = api(payload=body)
-    save(db, job, state="waiting", message=str(UUID(result["id"])))
+    message = send(db, job, "send", body, message=None, sent=time.time())
+    save(db, job, state="waiting", message=message)
 
 
 def submit(db, key, slug, page):
@@ -171,6 +209,12 @@ def seconds(value):
     return dt.timestamp()
 
 
+def check_prompt(job, msg, message_id):
+    check(msg["id"] == message_id and all(msg[k] == v for k, v in envelope(job).items()))
+    check(seconds(msg["expires_at"]) == job["expires"])
+    check(job["sent"] - CLOCK_SKEW <= seconds(msg["created_at"]) <= time.time() + CLOCK_SKEW)
+
+
 def poll(db, job):
     if job["state"] not in ("waiting", "approved") or job["blog"]:
         return
@@ -181,8 +225,7 @@ def poll(db, job):
     if job["state"] == "approved":
         return
     msg = api(message_id=job["message"])
-    check(msg["id"] == job["message"] and all(msg[k] == v for k, v in envelope(job).items()))
-    check(seconds(msg["expires_at"]) == job["expires"])
+    check_prompt(job, msg, job["message"])
     if msg["state"] in ("expired", "failed", "canceled"):
         save(db, job, state="closed")
         return
@@ -201,10 +244,11 @@ def poll(db, job):
     check(response["channel"] == "app_action" and event["data"]["device_id"] == job["device"]
           and event["data"]["action_key"] == action)
     answered = seconds(response["responded_at"])
-    check(job["sent"] <= seconds(msg["created_at"]) <= answered <= time.time() < job["expires"])
-    if not any(d["device_id"] == job["device"] and d["status"] == "delivered"
-               for d in msg["deliveries"]):
-        return  # Expo receipts can lag the answer.
+    # apply_action authenticates the recipient device and writes the event.
+    # An Expo receipt can lag or be lost even after this native answer.
+    now = time.time()
+    check(seconds(msg["created_at"]) <= answered < job["expires"])
+    check(answered <= now + CLOCK_SKEW and now < job["expires"])
     if action == "more":
         job.update(generation=2, previous=job["message"])
         prompt(db, job)
@@ -236,7 +280,28 @@ def claim(db, job, target):
     save(db, job, **{target: "claimed"})
 
 
+def reconcile_send(db, job, kind, receipt):
+    check(job["state"] in (kind + "_unknown", kind + "_rejected"))
+    if receipt == "retired":
+        save(db, job, state=kind + "_retired")
+        return
+    check(job["state"] == kind + "_unknown")
+    verify(job)
+    message_id = str(UUID(receipt))
+    msg = api(message_id=message_id)
+    if kind == "send":
+        check_prompt(job, msg, message_id)
+        # Attaching a lost POST result never consumes an answer. Poll again.
+        save(db, job, state="waiting", message=message_id)
+    else:
+        check(msg["id"] == message_id and msg["actions"] == [])
+        check(all(msg[k] == v for k, v in final_body(job).items()))
+        save(db, job, state="done", final=message_id)
+
+
 def reconcile(db, job, target, receipt):
+    if target in ("send", "final"):
+        return reconcile_send(db, job, target, receipt)
     check(job[target] == "claimed")
     if target == "blog":
         if receipt == "abandoned":
@@ -250,18 +315,61 @@ def reconcile(db, job, target, receipt):
     save(db, job, **{target: receipt})
 
 
+def final_body(job):
+    url = GATE["LIVE"] + "/blog/" + job["slug"]
+    lines = [url]
+    for key, label in (("x", "X"), ("linkedin", "LinkedIn")):
+        receipt = job[key]
+        check(receipt and receipt != "claimed")
+        lines.append(label + " was not posted" if receipt == "omitted" else receipt)
+    return {"title": "Blog published", "body": "\n".join(lines),
+            "url": url, "dedupe_key": "published:" + job["id"]}
+
+
 def finish(db, job):
     check(job["blog"] == "live" and job["state"] == "approved")
-    links = [live(job)]
-    for key in SOCIAL:
-        check(job[key] and job[key] != "claimed")
-        if job[key] != "omitted":
-            links.append(job[key])
     check(os.getenv("ACKPUSH_API_TOKEN", "").strip())
-    save(db, job, state="final_unknown")
-    result = api(payload={"title": "Blog published", "body": "\n".join(links),
-                          "url": links[0], "dedupe_key": "published:" + job["id"]})
-    save(db, job, state="done", final=str(UUID(result["id"])))
+    if time.time() >= job["expires"]:
+        # No claim means no attempt. Never infer an outcome for an in-flight post.
+        for key in SOCIAL:
+            if job[key] is None:
+                job[key] = "omitted"
+    body = final_body(job)
+    live(job)
+    final = send(db, job, "final", body)
+    save(db, job, state="done", final=final)
+
+
+def retry(db, job, kind):
+    check(job["state"] == kind + "_rejected" and time.time() >= job["retry_after"])
+    # One explicit retry per prompt generation and one for the final outbox.
+    attempt = f"{kind}:{job['generation']}"
+    check(job.get("retried") != attempt)
+    job["retried"] = attempt  # Committed with the next pre-send marker.
+    if kind == "send":
+        prompt(db, job)
+    else:
+        job["state"] = "approved"
+        finish(db, job)
+
+
+def poll_all():
+    # Release between jobs, and always reload after locking. Two concurrent
+    # sweeps cannot send generation two twice or overwrite a publisher's claim.
+    with ledger() as db:
+        keys = [row[0] for row in db.execute("SELECT id FROM jobs")]
+    for key in keys:
+        try:
+            with ledger() as db:
+                job = load(db, key)
+                poll(db, job)
+                now = time.time()
+                if (job["state"] == "approved" and job["due"] <= now
+                        and (now < job["expires"] or job["blog"] == "live")
+                        and all(job[t] != "claimed" for t in ("blog", *SOCIAL))):
+                    print(key)
+        except Exception:
+            print("Approval held", file=sys.stderr)
 
 
 def main():
@@ -271,20 +379,25 @@ def main():
     commands.add_parser("init")
     commands.add_parser("new")
     commands.add_parser("poll")
-    for name in ("submit", "claim", "reconcile", "finish", "status"):
+    for name in ("submit", "claim", "reconcile", "finish", "status", "retry"):
         cmd = commands.add_parser(name)
         cmd.add_argument("key")
         if name == "submit":
             cmd.add_argument("slug")
             cmd.add_argument("page")
-        if name in ("claim", "reconcile"):
+        if name == "claim":
             cmd.add_argument("target", choices=["blog", *SOCIAL])
+        if name == "retry":
+            cmd.add_argument("target", choices=["send", "final"])
         if name == "reconcile":
+            cmd.add_argument("target", choices=["blog", *SOCIAL, "send", "final"])
             cmd.add_argument("receipt")
     args = parser.parse_args()
     if args.command == "init":
         initialize()
         return
+    if args.command == "poll":
+        return poll_all()
     with ledger() as db:
         if args.command == "new":
             path = ROOT / str(uuid4())
@@ -292,16 +405,6 @@ def main():
             print(path.name)
         elif args.command == "submit":
             submit(db, args.key, args.slug, args.page)
-        elif args.command == "poll":
-            for row in db.execute("SELECT data FROM jobs").fetchall():
-                job = json.loads(row[0])
-                try:
-                    poll(db, job)
-                    if (job["state"] == "approved" and job["due"] <= time.time() < job["expires"]
-                            and all(job[t] != "claimed" for t in ("blog", *SOCIAL))):
-                        print(job["id"])
-                except Exception:
-                    print("Approval held", file=sys.stderr)
         else:
             job = load(db, args.key)
             if args.command == "claim":
@@ -313,10 +416,15 @@ def main():
                         json.dumps({"slug": job["slug"], "page": job["page"]}).encode())
             elif args.command == "reconcile":
                 reconcile(db, job, args.target, args.receipt)
+            elif args.command == "retry":
+                retry(db, job, args.target)
             elif args.command == "finish":
                 finish(db, job)
             else:
-                print(job["state"], *(job[t] if job[t] in (None, "claimed", "live", "omitted", "abandoned")
+                state = job["state"]
+                if state == "approved" and job["blog"] == "live" and time.time() >= job["expires"]:
+                    state = "finish_only"
+                print(state, *(job[t] if job[t] in (None, "claimed", "live", "omitted", "abandoned")
                                       else "posted" for t in ("blog", *SOCIAL)))
 
 
