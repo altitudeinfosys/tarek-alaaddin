@@ -6,12 +6,16 @@ deployment, credentials, live pushes, publishing or a pilot.
 
 ## Configuration after separate approval
 
-1. Confirm the existing website AckPush app belongs to the intended owner. Its app
-   token addresses **all that owner's devices**. On the single trusted Mini, supply
-   `ACKPUSH_API_TOKEN` to the worker only and pin `BLOG_APPROVAL_DEVICE_ID` to the
-   intended active phone's UUID. Use the approved private credential store, never
-   command arguments, shell tracing, build environments or logs. Do not guess an ID.
-   Keep clocks synchronized. The pilot accepts only native app actions.
+1. Confirm the website AckPush app, iPhone and Pixel are registered to the same
+   owner. Confirm both phones are active. On the trusted Mini, supply the app's
+   `ACKPUSH_API_TOKEN` to the worker only. Set `BLOG_APPROVAL_DEVICE_IDS` to
+   exactly two distinct comma-separated AckPush device UUIDs (iPhone and Pixel,
+   either order). Leave `BLOG_APPROVAL_DEVICE_ID` unset. For the original
+   one-phone setup use only the singular variable. Missing, conflicting or
+   invalid settings stop submission. Each job pins its original set through
+   completion. Finish existing jobs before switching. Never guess an ID or use
+   push tokens as IDs. Use the approved private credential store, never command
+   arguments, shell tracing, build environments or logs. Keep clocks synchronized.
 2. For website receipts, confirm the existing private Neon `app_settings` table and
    permission for namespaced rows, the app's `ACKPUSH_WEBHOOK_SECRET`, `DATABASE_URL`
    and the canonical `https://www.tarekalaaddin.com/api/webhooks/ackpush` endpoint.
@@ -80,6 +84,19 @@ requeue automatically.
 
 ## Decision and recovery
 
+Each generation sends one app-scoped message. AckPush fans it out to **all
+active devices of the owner**. The allowlist limits approval authority only.
+Other active phones on the account will also receive the push. One phone may still answer if delivery
+to the other fails. Never send a replacement for a missing push. On iPhone
+open the message in the native AckPush app for these custom buttons. Pixel
+builds with dynamic notification actions can also show them in the tray.
+
+The first answer AckPush records wins across phones. A duplicate or competing
+tap cannot change it. Either phone can answer the second prompt, regardless
+of which selected More options. A snooze changes the shared reminder without
+settling the decision. If a web client or an unlisted device settles a message
+first, the job closes without publication. AckPush cannot replace that answer.
+
 Review the matching private directory on the Mini by the eight-character run ID
 prefix on the phone. If ambiguous or inaccessible, do not approve. Prompts carry
 only opaque correlation and generic instructions. Publish now authorizes the exact
@@ -91,8 +108,14 @@ from submission. A due time at or beyond expiry cannot start publication.
 
 Contract checked against AckPush `b85a0a8a`, functions `api/messages.ts`,
 `api/store.ts`, `_shared/webhooks.ts` and the actions/webhooks migration.
+`_shared/sender.ts` creates separate deliveries with a shared message ID.
+`apply_action` locks the message row and the responses table enforces one
+answer per message. The native inbox uses the same device-token endpoint as
+notification taps. See `apps/mobile/src/services/inbox.ts` and the iOS
+category rules in `_shared/expo-push.ts`.
+
 POST `/v1/messages` deduplicates only live messages. GET `/v1/messages/:id`
-is scoped to the sending app and lacks a direct recipient ID. Require the pinned
+is scoped to the sending app and lacks a direct recipient ID. Require an allowlisted
 device in the single matching answered event, native `app_action` response,
 expected buttons, message ID, correlation, generation and deadline.
 `api/actions.ts` authenticates a device token and allowlists tap metadata.

@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import contextlib
 from datetime import datetime, timezone
 import io
@@ -35,6 +36,7 @@ class Approval(unittest.TestCase):
         self.key, self.device, self.page = (str(uuid4()) for _ in range(3))
         enter(patch.dict(os.environ, BLOG_APPROVAL="1", BLOG_APPROVAL_DEVICE_ID=self.device,
                          ACKPUSH_API_TOKEN="fake"))
+        os.environ.pop("BLOG_APPROVAL_DEVICE_IDS", None)
         enter(patch.object(worker, "ROOT", self.root))
         self.now = int(worker.time.time())
         enter(patch.object(worker.time, "time", lambda: self.now))
@@ -67,10 +69,10 @@ class Approval(unittest.TestCase):
             fn(db, job, *args)
             return job
 
-    def answer(self, action):
+    def answer(self, action, device=None, channel="app_action"):
         self.msg.update(state="answered",
-                        response=dict(action_key=action, responded_at=iso(self.now), channel="app_action"),
-                        events=[dict(to_state="answered", data=dict(device_id=self.device, action_key=action))])
+                        response=dict(action_key=action, responded_at=iso(self.now), channel=channel),
+                        events=[dict(to_state="answered", data=dict(device_id=device or self.device, action_key=action))])
 
     def test_app_scoped_transport_and_no_redirects(self):
         # Exercise the original urllib adapter without any sockets.
@@ -142,7 +144,7 @@ class Approval(unittest.TestCase):
         self.now += 1
         self.step(worker.claim, "blog")
 
-    def test_wrong_recipient_action_generation_or_missing_receipt(self):
+    def test_wrong_action_generation_or_missing_receipt(self):
         self.submit()
         for key, value in (("id", str(uuid4())), ("metadata", {}), ("actions", [])):
             self.answer("publish_now")
@@ -151,19 +153,151 @@ class Approval(unittest.TestCase):
         self.answer("publish_later")
         with self.assertRaises(ValueError):
             self.step()
-        self.answer("publish_now")
-        self.msg["events"][0]["data"]["device_id"] = str(uuid4())
-        with self.assertRaises(ValueError):
-            self.step()
-        self.answer("publish_now")
-        self.msg["response"]["channel"] = "web"
-        with self.assertRaises(ValueError):
-            self.step()
         self.msg["state"] = "sent"
         self.msg["deliveries"] = []
         self.assertEqual(self.step()["state"], "waiting")
         self.msg["state"] = "failed"
         self.assertEqual(self.step()["state"], "closed")
+
+    def pair(self):
+        self.pixel = str(uuid4())
+        del os.environ["BLOG_APPROVAL_DEVICE_ID"]
+        os.environ["BLOG_APPROVAL_DEVICE_IDS"] = f"{self.device},{self.pixel}"
+
+    def test_device_config_is_explicit_bounded_and_pinned_to_job(self):
+        with patch.dict(os.environ, BLOG_APPROVAL_DEVICE_IDS=f"{self.device},{uuid4()}"):
+            with self.assertRaises(ValueError):
+                self.submit()
+        self.pair()
+        for value in ("", "*", self.device, f"{self.device},", f"{self.device},bad",
+                      f"{self.device},{self.device.upper()}", f"{self.device},{self.pixel},{uuid4()}"):
+            with patch.dict(os.environ, BLOG_APPROVAL_DEVICE_IDS=value), self.assertRaises(ValueError):
+                self.submit()
+        self.api.assert_not_called()
+        self.submit()
+        self.answer("publish_now", self.pixel)
+        with patch.dict(os.environ, BLOG_APPROVAL_DEVICE_IDS=f"{self.device},{uuid4()}"), self.assertRaises(ValueError):
+            self.step()
+        os.environ["BLOG_APPROVAL_DEVICE_IDS"] = f"{self.pixel}, {self.device}"
+        self.assertEqual(self.step()["approved_by"], self.pixel)
+
+    def test_legacy_ledger_cannot_be_widened_by_enabling_pair(self):
+        self.submit()
+        with worker.ledger() as db:
+            job = worker.load(db, self.key)
+            job.pop("devices")
+            worker.save(db, job, device=self.device)
+        self.answer("publish_now")
+        with patch.dict(os.environ):
+            self.pair()
+            with self.assertRaises(ValueError):
+                self.step()
+        self.assertEqual(self.step()["approved_by"], self.device)
+
+    def test_iphone_wins_with_partial_fanout_no_repost_or_second_claim(self):
+        self.pair()
+        self.submit()
+        self.msg["deliveries"].append(dict(device_id=self.pixel, status="failed"))
+        self.assertEqual(self.step()["state"], "waiting")
+        self.now += 3600
+        self.answer("publish_now", self.device)
+        self.assertEqual(self.step()["approved_by"], self.device)
+        self.answer("more", self.pixel)
+        self.assertEqual(self.step()["generation"], 1)
+        self.step(worker.claim, "blog")
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+        self.assertEqual(len(self.sent), 1)
+        self.assertNotIn(self.pixel, json.dumps(self.sent))
+        self.assertNotIn(self.device, json.dumps(self.sent))
+
+    def test_pixel_wins_and_concurrent_duplicate_workers_get_one_claim(self):
+        self.pair()
+        self.submit()
+        self.answer("publish_now", self.pixel)
+        barrier = threading.Barrier(2)
+
+        def resume():
+            barrier.wait(timeout=5)
+            self.step()
+            try:
+                return self.step(worker.claim, "blog")["approved_by"]
+            except ValueError:
+                return "held"
+
+        with ThreadPoolExecutor(2) as pool:
+            attempts = [pool.submit(resume) for _ in range(2)]
+            self.assertCountEqual([a.result() for a in attempts], [self.pixel, "held"])
+        self.assertEqual(self.api.call_count, 2)  # One POST and one GET.
+        self.assertEqual(self.step()["blog"], "claimed")
+
+    def test_shared_snooze_and_more_then_pixel_can_approve_only_generation_two(self):
+        self.pair()
+        self.submit()
+        self.msg["state"] = "snoozed"
+        self.assertEqual(self.step()["state"], "waiting")
+        self.now += 3600
+        self.answer("more", self.device)
+        old = self.msg
+        self.assertEqual(self.step()["generation"], 2)
+        second, self.msg = self.msg, old
+        self.answer("publish_now", self.pixel)
+        with self.assertRaises(ValueError):
+            self.step()
+        self.msg = second
+        self.msg["deliveries"] = [dict(device_id=self.device, status="failed"),
+                                  dict(device_id=self.pixel, status="sent")]
+        self.answer("publish_later", self.pixel)
+        self.assertEqual(self.step()["approved_by"], self.pixel)
+        self.answer("skip", self.device)
+        self.assertEqual(self.step()["due"], self.now + 3600)
+        self.assertEqual(len(self.sent), 2)
+
+    def assert_ineligible_winner(self, channel, device):
+        self.pair()
+        self.submit()
+        self.answer("publish_now", device, channel)
+        self.assertEqual(self.step()["state"], "closed")
+        self.answer("publish_now", self.pixel)
+        self.assertEqual(self.step()["state"], "closed")
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+        self.assertEqual(len(self.sent), 1)
+
+    def test_unknown_device_cannot_approve(self):
+        self.assert_ineligible_winner("app_action", str(uuid4()))
+
+    def test_web_cannot_approve_even_with_pinned_id(self):
+        self.assert_ineligible_winner("web", self.device)
+
+    def test_api_cannot_approve_even_with_pinned_id(self):
+        self.assert_ineligible_winner("api", self.device)
+
+    def test_competing_answers_and_duplicate_workers_settle_only_once(self):
+        self.pair()
+        self.submit()
+        self.answer("more")
+        self.step()
+        barrier = threading.Barrier(2)
+
+        def contend(action, device):
+            barrier.wait(timeout=5)
+            with worker.ledger() as db:
+                # Give each poller its own competing answer. Even if the provider
+                # changed its immutable result, only the first may be consumed.
+                self.answer(action, device)
+                job = worker.load(db, self.key)
+                worker.poll(db, job)
+                return job["state"]
+
+        with ThreadPoolExecutor(2) as pool:
+            delayed = pool.submit(contend, "publish_later", self.pixel)
+            skip = pool.submit(contend, "skip", self.device)
+            self.assertEqual(delayed.result(), skip.result())
+        self.assertIn(delayed.result(), ("approved", "skipped"))
+        self.assertEqual(self.step()["state"], delayed.result())
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(self.api.call_count, 4)  # One POST and GET per generation.
 
     def test_native_event_without_expo_receipt_and_server_skew(self):
         self.submit()
@@ -223,6 +357,7 @@ class Approval(unittest.TestCase):
         with patch.object(adapter, "build_opener") as opener:
             for status, reason, expected in [(429, "send_rate_limit", adapter.Rejected),
                                              (429, "monthly_limit", adapter.Rejected),
+                                             (409, "no_recipient", adapter.Rejected),
                                              (429, "proxy", HTTPError), (503, "send_rate_limit", HTTPError)]:
                 body = io.BytesIO(json.dumps({"error": reason}).encode())
                 opener.return_value.open.side_effect = HTTPError("https://example.test", status, "", {}, body)

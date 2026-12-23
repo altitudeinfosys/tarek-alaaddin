@@ -81,7 +81,11 @@ def save(db, job, **changes):
 
 
 def load(db, key):
-    return json.loads(db.execute("SELECT data FROM jobs WHERE id=?", (key,)).fetchone()[0])
+    job = json.loads(db.execute("SELECT data FROM jobs WHERE id=?", (key,)).fetchone()[0])
+    if "devices" not in job:
+        # Existing single-phone jobs retain exactly their original authorization.
+        job["devices"] = [job.pop("device")]
+    return job
 
 
 def directory(key):
@@ -109,7 +113,7 @@ def fingerprint(path, slug):
 
 
 def verify(job):
-    check(job["device"] == device())
+    check(job["devices"] == device_ids())
     check(fingerprint(directory(job["id"]), job["slug"]) == job["hashes"])
 
 
@@ -126,8 +130,16 @@ def guard(path, slug, raw, phase):
             check(job["due"] <= time.time() < job["expires"])
 
 
-def device():
-    return str(UUID(os.environ["BLOG_APPROVAL_DEVICE_ID"]))
+def device_ids():
+    """Pin one legacy phone or an explicit pair, independent of ordering."""
+    pair = os.getenv("BLOG_APPROVAL_DEVICE_IDS")
+    single = os.getenv("BLOG_APPROVAL_DEVICE_ID")
+    check((pair is None) != (single is None))
+    values = pair.split(",") if pair is not None else [single]
+    check(len(values) == (2 if pair is not None else 1))
+    ids = sorted(str(UUID(value.strip())) for value in values)
+    check(len(set(ids)) == len(ids))
+    return ids
 
 
 class Rejected(ValueError):
@@ -192,7 +204,7 @@ def prompt(db, job):
 
 def submit(db, key, slug, page):
     check(os.getenv("ACKPUSH_API_TOKEN", "").strip())
-    job = dict(id=key, slug=slug, page=str(UUID(page)), device=device(),
+    job = dict(id=key, slug=slug, page=str(UUID(page)), devices=device_ids(),
                hashes=fingerprint(directory(key), slug), generation=1,
                expires=int(time.time()) + 86400, state="prepared",
                blog=None, x=None, linkedin=None)
@@ -241,8 +253,13 @@ def poll(db, job):
         any(all(actual.get(k) == v for k, v in a.items()) for actual in msg["actions"])
         for a in allowed))
     event, = [e for e in msg["events"] if e["to_state"] == "answered"]
-    check(response["channel"] == "app_action" and event["data"]["device_id"] == job["device"]
-          and event["data"]["action_key"] == action)
+    # AckPush settles one response per message across all devices. An ineligible
+    # winner consumes the message too. Never solicit or accept a replacement.
+    winner = event["data"].get("device_id")
+    if response["channel"] != "app_action" or winner not in job["devices"]:
+        save(db, job, state="closed")
+        return
+    check(event["data"]["action_key"] == action)
     answered = seconds(response["responded_at"])
     # apply_action authenticates the recipient device and writes the event.
     # An Expo receipt can lag or be lost even after this native answer.
@@ -255,7 +272,7 @@ def poll(db, job):
     elif action == "skip":
         save(db, job, state="skipped")
     else:
-        save(db, job, state="approved", action=action, answered=answered,
+        save(db, job, state="approved", action=action, answered=answered, approved_by=winner,
              due=answered + (3600 if action == "publish_later" else 0))
 
 
