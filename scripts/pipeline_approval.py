@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import runpy
 import sqlite3
+import subprocess
 import sys
 import time
 from urllib.error import HTTPError
@@ -21,13 +22,11 @@ LOCK_WAIT = 30
 ROOT = Path.home() / ".blog-approvals"
 GATE = runpy.run_path(str(Path(__file__).with_name("pipeline-gate.py")))
 COVER = runpy.run_path(str(Path(__file__).with_name("pipeline-cover.py")))
-ACTIONS = {
-    1: [{"key": "publish_now", "label": "Publish now", "kind": "button"},
-        {"key": "snooze", "label": "Snooze 1h", "kind": "snooze", "snooze_seconds": 3600},
-        {"key": "more", "label": "More options", "kind": "button"}],
-    2: [{"key": "publish_later", "label": "Publish in 1h", "kind": "button"},
-        {"key": "skip", "label": "Skip", "kind": "button"}],
-}
+ACTIONS = [
+    {"key": "yes", "label": "Yes", "kind": "button"},
+    {"key": "no", "label": "No", "kind": "button"},
+    {"key": "snooze", "label": "Snooze 1h", "kind": "snooze", "snooze_seconds": 3600},
+]
 SOCIAL = {
     "x": r"https://x\.com/[A-Za-z0-9_]+/status/[0-9]+",
     "linkedin": r"https://www\.linkedin\.com/(?:feed/update/urn:li:(?:activity|share):[0-9]+|posts/[\w-]+)/?",
@@ -81,7 +80,11 @@ def save(db, job, **changes):
 
 
 def load(db, key):
-    return json.loads(db.execute("SELECT data FROM jobs WHERE id=?", (key,)).fetchone()[0])
+    job = json.loads(db.execute("SELECT data FROM jobs WHERE id=?", (key,)).fetchone()[0])
+    if "devices" not in job:
+        # Existing single-phone jobs retain exactly their original authorization.
+        job["devices"] = [job.pop("device")]
+    return job
 
 
 def directory(key):
@@ -91,7 +94,7 @@ def directory(key):
     return path
 
 
-def fingerprint(path, slug):
+def fingerprint(path, slug, *, editorial=None):
     GATE["candidate"](slug)
 
     def read(name):
@@ -101,6 +104,8 @@ def fingerprint(path, slug):
 
     draft, raw = read("candidate.mdx"), read("review.json")
     report = json.loads(raw)
+    if editorial is not None:
+        check(editorial_digest(report) == editorial)
     rel = GATE["_cover_asset_for_report"](report, slug)
     asset = read("cover" + Path(rel).suffix) if rel else None
     digest = GATE["validate"](draft, report, slug=slug, asset_bytes=asset)
@@ -108,26 +113,172 @@ def fingerprint(path, slug):
             "asset": hashlib.sha256(asset).hexdigest() if rel else None}
 
 
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def source(note):
+    """Bind the fields used from getNote. Never persist the note body."""
+    check(note["is_locked"] is False and note["is_archived"] is False and note["deleted_at"] is None)
+    tags = note["tags"]
+    check(isinstance(tags, list) and all(isinstance(t, str) for t in tags))
+    check("tarekalaaddin" in tags and "done" not in tags)
+    note_id = str(UUID(note["id"]))
+    seconds(note["updated_at"])
+    text = note["content"]
+    check(isinstance(text, str) and type(note["sync_version"]) is int)
+    title = (note["title"] or "").strip()
+    if not title or title == "Untitled":
+        title = next((line for line in text.splitlines() if line.strip()), "").lstrip(" #*-")[:100].strip()
+    check(title and title != "Untitled" and title.isprintable()
+          and len(title.encode("utf-16-le")) <= 400)
+    revision = digest([note_id, note["updated_at"], note["sync_version"], note["title"], text, sorted(tags)])
+    return {"id": note_id, "title": title, "revision": revision}
+
+
+def read_notes(note_id=None):
+    """Under the ledger lock, serialize even the client's rotating session refresh."""
+    client = Path(os.environ["BLOG_EXPANDNOTE_CLIENT"])
+    check(client.is_absolute() and client.is_file() and not client.stat().st_mode & 0o022)
+    nonce = str(uuid4())
+    cmd = ["node", str(Path(__file__).resolve().with_name("pipeline-expandnote.mjs")), str(client), nonce]
+    if note_id is not None:
+        cmd.append(str(UUID(note_id)))
+    env = {k: os.environ[k] for k in ("HOME", "PATH", "SUPABASE_URL", "SUPABASE_ANON_KEY",
+                                     "EXPANDNOTE_CREDENTIALS_PATH") if k in os.environ}
+    result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True,
+                            timeout=20, check=True, env=env, cwd=ROOT)
+    data = json.loads(result.stdout)
+    check(data["nonce"] == nonce and isinstance(data["notes"], list))
+    return data["notes"]
+
+
+def fresh_note(note_id):
+    rows = read_notes(note_id)
+    if not rows:
+        return {}  # Missing or ineligible. Latch a source hold for existing jobs.
+    note, = rows
+    check(note["id"] == note_id and note["deleted_at"] is None)
+    return note
+
+
+def inbox(db):
+    seen = {json.loads(row[0]).get("source", {}).get("id")
+            for row in db.execute("SELECT data FROM jobs")}
+    for note in sorted(read_notes(), key=lambda n: seconds(n["updated_at"])):
+        if note["id"] in seen or "done" in note["tags"]:
+            continue
+        topic = source(note)
+        print(topic["id"], topic["revision"])
+
+
 def verify(job):
-    check(job["device"] == device())
-    check(fingerprint(directory(job["id"]), job["slug"]) == job["hashes"])
+    # Pre-topic jobs cannot grant permission under the new policy.
+    check(job.get("source") and job["devices"] == device_ids())
+    if job.get("blog") in ("claimed", "live"):
+        check(fingerprint(directory(job["id"]), job["slug"]) == job["hashes"])
+
+
+def authorized(job):
+    verify(job)
+    check(job["state"] == "approved" and job["action"] == "yes"
+          and job["approved_by"] in job["devices"]
+          and job["due"] <= time.time() < job["expires"])
+
+
+def unchanged(db, job, note):
+    try:
+        check(source(note) == job["source"])
+    except (ValueError, KeyError, TypeError, AttributeError):
+        if job["blog"] == "live":
+            # Already published. Stop new shares but preserve live completion reporting.
+            save(db, job, **{t: "omitted" for t in SOCIAL if job[t] is None})
+        else:
+            save(db, job, state="source_hold")
+        raise ValueError("Source hold") from None
+
+
+def start(db, job, note):
+    authorized(job)
+    check(not job.get("writing") and not job["blog"])
+    unchanged(db, job, note)
+    path = directory(job["id"])
+    check(not any((path / name).exists() for name in ("candidate.mdx", "review.json", "public-brief.txt")))
+    save(db, job, writing=True)
+
+
+def editorial_digest(report):
+    # Cover generation changes only the reversible front matter and these fields.
+    original = dict(report)
+    cover = original.pop("cover", None)
+    if cover:
+        original["sha256"] = cover["editorial_sha256"]
+    return digest(original)
 
 
 def guard(path, slug, raw, phase):
-    """Called with the actual report bytes consumed by install/stage/push/live."""
+    """Require a topic claim before models, then bind only gate-verified output."""
     with ledger() as db:
         job = load(db, path.parent.name)
-        check(path == directory(job["id"]) / "review.json" and slug == job["slug"])
-        check(hashlib.sha256(raw).hexdigest() == job["hashes"]["review"])
-        verify(job)
+        run = directory(job["id"])
+        check(path == run / "review.json" and (slug is None or slug == job["slug"]))
+        if phase == "live":
+            verify(job)
+        else:
+            authorized(job)
+        if phase in ("editorial", "resume_editorial", "cover", "resume_cover", "neon", "push"):
+            unchanged(db, job, fresh_note(job["source"]["id"]))
+            authorized(job)  # The client read may have crossed the deadline.
+        if phase == "neon":
+            check(job.get("stage") == "editing" and not job["blog"])
+            return
+        if phase in ("editorial", "resume_editorial", "fable_failed", "neon_failed",
+                     "reviewed", "cover", "resume_cover", "cover_failed", "covered"):
+            check(job.get("writing") and not job["blog"])
+            stage = job.get("stage")
+            retry = phase.startswith("resume_")
+            if retry:
+                check(not job.get("resumed"))
+            if phase in ("editorial", "resume_editorial"):
+                brief = hashlib.sha256(raw).hexdigest()
+                checkpoint = run / "neon-retry.json"
+                check(not job.get("editorial") and not checkpoint.is_symlink())
+                if retry:
+                    check(stage in ("fable_failed", "neon_failed") and job["brief"] == brief)
+                    if stage == "neon_failed":
+                        check(hashlib.sha256(checkpoint.read_bytes()).hexdigest() == job["checkpoint"])
+                else:
+                    check(not stage and not job.get("brief"))
+                check(checkpoint.exists() == (stage == "neon_failed"))
+                save(db, job, brief=brief, stage="editing", resumed=retry)
+            elif phase in ("fable_failed", "neon_failed"):
+                check(stage == "editing")
+                save(db, job, stage=phase, checkpoint=hashlib.sha256(raw).hexdigest())
+            elif phase == "reviewed":
+                check(stage == "editing" and not job.get("editorial"))
+                save(db, job, stage="reviewed", editorial=editorial_digest(json.loads(raw)))
+            elif phase in ("cover", "resume_cover"):
+                check(stage == ("cover_failed" if retry else "reviewed"))
+                check(job["editorial"] == editorial_digest(json.loads(raw)))
+                save(db, job, stage="covering", resumed=retry or job["resumed"])
+            else:
+                check(stage == "covering")
+                save(db, job, stage=phase)
+            return
         check(job["blog"] == "claimed" or (phase == "live" and job["blog"] == "live"))
-        if phase != "live":
-            check(job["state"] == "approved")
-            check(job["due"] <= time.time() < job["expires"])
+        check(hashlib.sha256(raw).hexdigest() == job["hashes"]["review"])
 
 
-def device():
-    return str(UUID(os.environ["BLOG_APPROVAL_DEVICE_ID"]))
+def device_ids():
+    """Pin one legacy phone or an explicit pair, independent of ordering."""
+    pair = os.getenv("BLOG_APPROVAL_DEVICE_IDS")
+    single = os.getenv("BLOG_APPROVAL_DEVICE_ID")
+    check((pair is None) != (single is None))
+    values = pair.split(",") if pair is not None else [single]
+    check(len(values) == (2 if pair is not None else 1))
+    ids = sorted(str(UUID(value.strip())) for value in values)
+    check(len(set(ids)) == len(ids))
+    return ids
 
 
 class Rejected(ValueError):
@@ -164,8 +315,15 @@ def api(message_id=None, payload=None):
 def envelope(job):
     ref = job["id"]
     generation = job["generation"]
+    scope = digest([job["source"], job["page"], job["slug"], job["share"], job["delay"]])
+    targets = " and ".join({"x": "X", "linkedin": "LinkedIn"}[t] for t in job["share"])
+    sharing = f" Share on {targets} after verification." if targets else " Blog only."
+    when = " in one hour" if job["delay"] else ""
     return {"dedupe_key": f"blog:{ref}:{generation}", "thread_key": f"blog:{ref}",
-            "metadata": {"source": "blog-approval", "ref": ref, "generation": generation}}
+            "title": job["source"]["title"],
+            "body": f"Start writing{when} and publish if editorial checks pass?" + sharing,
+            "metadata": {"source": "blog-approval", "ref": ref, "generation": generation,
+                         "scope": scope}}
 
 
 def send(db, job, kind, body, **changes):
@@ -182,22 +340,31 @@ def send(db, job, kind, body, **changes):
 def prompt(db, job):
     verify(job)
     check(time.time() < job["expires"] and os.getenv("ACKPUSH_API_TOKEN", "").strip())
-    body = {**envelope(job), "title": "Blog approval " + job["id"][:8],
-            "body": "Review this private run on the Mini before approving blog and social posts.",
-            "actions": ACTIONS[job["generation"]],
+    body = {**envelope(job), "actions": ACTIONS,
             "expires_at": datetime.fromtimestamp(job["expires"], timezone.utc).isoformat()}
     message = send(db, job, "send", body, message=None, sent=time.time())
     save(db, job, state="waiting", message=message)
 
 
-def submit(db, key, slug, page):
+def submit(db, key, slug, page, note, *, share=(), delay=False):
     check(os.getenv("ACKPUSH_API_TOKEN", "").strip())
-    job = dict(id=key, slug=slug, page=str(UUID(page)), device=device(),
-               hashes=fingerprint(directory(key), slug), generation=1,
-               expires=int(time.time()) + 86400, state="prepared",
-               blog=None, x=None, linkedin=None)
+    GATE["candidate"](slug)
+    topic = source(note)
+    # No schema change. The ledger lock serializes this check and INSERT across slots.
+    if any(json.loads(row[0]).get("source", {}).get("id") == topic["id"]
+           for row in db.execute("SELECT data FROM jobs")):
+        raise sqlite3.IntegrityError("Source already queued")
+    check(not any(directory(key).iterdir()) and set(share) <= SOCIAL.keys())
+    job = dict(id=key, slug=slug, page=str(UUID(page)), devices=device_ids(),
+               source=topic, share=sorted(set(share)), delay=3600 if delay else 0, generation=1,
+               expires=int(time.time()) + 86400, state="prepared", blog=None,
+               **{t: None if t in share else "omitted" for t in SOCIAL})
     with db:
         db.execute("INSERT INTO jobs VALUES (?,?,?,?)", (key, slug, job["page"], json.dumps(job)))
+    # Private lookup for a later T3 session. Approval always comes from the ledger.
+    COVER["_atomic_write_private"](
+        ROOT / (key + ".json"),
+        json.dumps(dict(note_id=topic["id"], page=job["page"], slug=slug, share=job["share"])).encode())
     prompt(db, job)
 
 
@@ -235,28 +402,30 @@ def poll(db, job):
     if isinstance(response, list):
         response, = response
     action = response["action_key"]
-    allowed = ACTIONS[job["generation"]]
+    allowed = ACTIONS
     check(any(a["key"] == action and a["kind"] == "button" for a in allowed))
     check(len(msg["actions"]) == len(allowed) and all(
         any(all(actual.get(k) == v for k, v in a.items()) for actual in msg["actions"])
         for a in allowed))
     event, = [e for e in msg["events"] if e["to_state"] == "answered"]
-    check(response["channel"] == "app_action" and event["data"]["device_id"] == job["device"]
-          and event["data"]["action_key"] == action)
+    # AckPush settles one response per message across all devices. An ineligible
+    # winner consumes the message too. Never solicit or accept a replacement.
+    winner = event["data"].get("device_id")
+    if response["channel"] != "app_action" or winner not in job["devices"]:
+        save(db, job, state="closed")
+        return
+    check(event["data"]["action_key"] == action)
     answered = seconds(response["responded_at"])
     # apply_action authenticates the recipient device and writes the event.
     # An Expo receipt can lag or be lost even after this native answer.
     now = time.time()
     check(seconds(msg["created_at"]) <= answered < job["expires"])
     check(answered <= now + CLOCK_SKEW and now < job["expires"])
-    if action == "more":
-        job.update(generation=2, previous=job["message"])
-        prompt(db, job)
-    elif action == "skip":
-        save(db, job, state="skipped")
-    else:
-        save(db, job, state="approved", action=action, answered=answered,
-             due=answered + (3600 if action == "publish_later" else 0))
+    if action == "no":
+        save(db, job, state="declined")
+    elif action == "yes":
+        save(db, job, state="approved", action=action, answered=answered, approved_by=winner,
+             due=answered + job["delay"])
 
 
 def live(job):
@@ -266,17 +435,20 @@ def live(job):
     return url
 
 
-def claim(db, job, target):
-    verify(job)
-    check(job["state"] == "approved" and job["due"] <= time.time() < job["expires"])
-    check(job[target] is None)
+def claim(db, job, target, note):
+    authorized(job)
+    check(job.get("writing") and job[target] is None)
+    unchanged(db, job, note)
     if target != "blog":
-        check(job["blog"] == "live")
+        check(target in job["share"] and job["blog"] == "live")
         live(job)
         check(time.time() < job["expires"])
     else:
         check(not any(json.loads(row[0])["blog"] == "claimed"
                       for row in db.execute("SELECT data FROM jobs")))
+        run = directory(job["id"])
+        check(job.get("editorial") and job.get("stage") in ("reviewed", "covered", "cover_failed"))
+        job["hashes"] = fingerprint(run, job["slug"], editorial=job["editorial"])
     save(db, job, **{target: "claimed"})
 
 
@@ -340,13 +512,14 @@ def finish(db, job):
     save(db, job, state="done", final=final)
 
 
-def retry(db, job, kind):
+def retry(db, job, kind, note=None):
     check(job["state"] == kind + "_rejected" and time.time() >= job["retry_after"])
     # One explicit retry per prompt generation and one for the final outbox.
     attempt = f"{kind}:{job['generation']}"
     check(job.get("retried") != attempt)
     job["retried"] = attempt  # Committed with the next pre-send marker.
     if kind == "send":
+        unchanged(db, job, note)
         prompt(db, job)
     else:
         job["state"] = "approved"
@@ -355,9 +528,10 @@ def retry(db, job, kind):
 
 def poll_all():
     # Release between jobs, and always reload after locking. Two concurrent
-    # sweeps cannot send generation two twice or overwrite a publisher's claim.
+    # sweeps cannot overwrite a writing or publication claim.
     with ledger() as db:
-        keys = [row[0] for row in db.execute("SELECT id FROM jobs")]
+        keys = [key for key, data in db.execute("SELECT id, data FROM jobs")
+                if json.loads(data)["state"] in ("waiting", "approved")]
     for key in keys:
         try:
             with ledger() as db:
@@ -365,6 +539,7 @@ def poll_all():
                 poll(db, job)
                 now = time.time()
                 if (job["state"] == "approved" and job["due"] <= now
+                        and (not job.get("writing") or job["blog"] == "live")
                         and (now < job["expires"] or job["blog"] == "live")
                         and all(job[t] != "claimed" for t in ("blog", *SOCIAL))):
                     print(key)
@@ -379,12 +554,18 @@ def main():
     commands.add_parser("init")
     commands.add_parser("new")
     commands.add_parser("poll")
-    for name in ("submit", "claim", "reconcile", "finish", "status", "retry"):
+    commands.add_parser("inbox")
+    for name in ("submit", "start", "claim", "reconcile", "finish", "status", "retry"):
         cmd = commands.add_parser(name)
         cmd.add_argument("key")
         if name == "submit":
             cmd.add_argument("slug")
             cmd.add_argument("page")
+            cmd.add_argument("note_id", type=UUID)
+            cmd.add_argument("revision")
+            cmd.add_argument("--confirm-public-topic", action="store_true", required=True)
+            cmd.add_argument("--share", nargs="+", choices=list(SOCIAL), default=[])
+            cmd.add_argument("--delay-hour", action="store_true")
         if name == "claim":
             cmd.add_argument("target", choices=["blog", *SOCIAL])
         if name == "retry":
@@ -403,25 +584,33 @@ def main():
             path = ROOT / str(uuid4())
             path.mkdir(mode=0o700)
             print(path.name)
+        elif args.command == "inbox":
+            inbox(db)
         elif args.command == "submit":
-            submit(db, args.key, args.slug, args.page)
+            note = fresh_note(str(args.note_id))
+            check(source(note)["revision"] == args.revision)
+            submit(db, args.key, args.slug, args.page, note, share=args.share, delay=args.delay_hour)
         else:
             job = load(db, args.key)
-            if args.command == "claim":
-                claim(db, job, args.target)
-                if args.target == "blog":
-                    # Hand off privately. Never put the queue page or slug on stdout.
-                    COVER["_atomic_write_private"](
-                        directory(args.key) / "publication.json",
-                        json.dumps({"slug": job["slug"], "page": job["page"]}).encode())
+            needs_note = args.command in ("start", "claim") or (
+                args.command == "retry" and args.target == "send")
+            note = fresh_note(job["source"]["id"]) if needs_note else None
+            if args.command == "start":
+                start(db, job, note)
+            elif args.command == "claim":
+                claim(db, job, args.target, note)
             elif args.command == "reconcile":
                 reconcile(db, job, args.target, args.receipt)
             elif args.command == "retry":
-                retry(db, job, args.target)
+                retry(db, job, args.target, note)
             elif args.command == "finish":
                 finish(db, job)
             else:
                 state = job["state"]
+                if state == "approved" and job.get("writing") and not job["blog"]:
+                    state = job.get("stage", "writing")
+                    if state.endswith("_failed") and job.get("resumed"):
+                        state = "retry_exhausted"
                 if state == "approved" and job["blog"] == "live" and time.time() >= job["expires"]:
                     state = "finish_only"
                 print(state, *(job[t] if job[t] in (None, "claimed", "live", "omitted", "abandoned")

@@ -448,19 +448,32 @@ def _record_status(directory, status_obj):
     return status_obj
 
 
-def generate(run_dir, slug, *, repo_root=ROOT, env=None, env_file=None):
+def generate(run_dir, slug, *, repo_root=ROOT, env=None, env_file=None, resume=False):
     gate = _load_gate()
     directory = _check_run_dir(run_dir)
     _check_slug(slug)
     candidate_path = directory / "candidate.mdx"
     review_path = directory / "review.json"
-    backup_path = directory / "candidate.mdx.editorial"
     require(candidate_path.is_file() and not candidate_path.is_symlink(),
             "Missing approved candidate.mdx")
     require(review_path.is_file() and not review_path.is_symlink(),
             "Missing approved review.json")
     draft_bytes = candidate_path.read_bytes()
-    report = json.loads(review_path.read_text("utf-8"))
+    raw = review_path.read_bytes()
+    phase = "resume_cover" if resume else "cover"
+    pilot = gate["approval_guard"](review_path, slug, raw, phase)
+    status = _generate(gate, directory, slug, draft_bytes, raw, repo_root, env, env_file, resume)
+    if pilot:
+        rejected = status["status"] == "fallback" and status.get("http_status") in (401, 403, 429)
+        gate["approval_guard"](review_path, slug, raw, "cover_failed" if rejected else "covered")
+    return status
+
+
+def _generate(gate, directory, slug, draft_bytes, raw, repo_root, env, env_file, resume):
+    candidate_path = directory / "candidate.mdx"
+    review_path = directory / "review.json"
+    backup_path = directory / "candidate.mdx.editorial"
+    report = json.loads(raw)
 
     # Idempotency check if this run already generated a cover and bound it in review.json.
     existing_cover = report.get("cover") if isinstance(report, dict) else None
@@ -504,7 +517,12 @@ def generate(run_dir, slug, *, repo_root=ROOT, env=None, env_file=None):
 
     # Idempotency check across retries when an earlier attempt started or fell back.
     status_path = directory / "cover-status.json"
-    if status_path.is_file() and not status_path.is_symlink():
+    if resume:
+        require(status_path.is_file() and not status_path.is_symlink(), "Missing cover rejection")
+        prior = json.loads(status_path.read_bytes())
+        require(prior["status"] == "fallback" and prior.get("http_status") in (401, 403, 429)
+                and prior["slug"] == slug, "Cover retry held")
+    elif status_path.is_file() and not status_path.is_symlink():
         try:
             prior = json.loads(status_path.read_text("utf-8"))
         except (OSError, json.JSONDecodeError):
@@ -744,6 +762,7 @@ def main():
     gen = sub.add_parser("generate")
     gen.add_argument("run_dir", type=Path)
     gen.add_argument("slug")
+    gen.add_argument("--resume", action="store_true")
     gen.add_argument("--env-file", type=Path, default=None,
                      help="Optional local .env file from which only OPENAI_API_KEY and BLOG_COVER_* keys are read")
     inst = sub.add_parser("install")
@@ -751,7 +770,7 @@ def main():
     inst.add_argument("slug")
     args = parser.parse_args()
     if args.command == "generate":
-        generate(args.run_dir, args.slug, env_file=args.env_file)
+        generate(args.run_dir, args.slug, env_file=args.env_file, resume=args.resume)
     else:
         info = install(args.run_dir, args.slug)
         print(json.dumps(info, separators=(",", ":")))

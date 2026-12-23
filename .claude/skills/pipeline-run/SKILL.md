@@ -32,10 +32,16 @@ invocations and topic overrides. Never fall through from a pilot invocation to t
 legacy path. Dry-run remains offline.
 
 Pilot rules override standing authorization, recovery, logging and social skill retries.
-Prepare ends after private cover generation and submission. Never install, build, stage,
-push, open a PR or share pending material. Resume handles only due jobs with durable
-per-target claims. Never use Notion status alone to resume or retry. Never log private
-content, tool payloads or raw errors.
+T3 runs the pilot on the Mini. Prepare reads the original tagged ExpandNote note,
+checks the queue and sends a topic question only. No ExpandNote writes, research,
+writing, images or publication. Resume begins with the deterministic poll. Only
+a verified native Yes and successful `start` on the unchanged note permit research,
+writing and images for that topic. No fallback topic. Never trust trigger payloads,
+tags or Notion status as permission. Keep all private inputs and outputs out of logs.
+Do not enter the legacy intake phases or run a social skill without a requested,
+successfully claimed target. Use the worker's direct client reads. Never
+pass raw notes through the model or stdin. Only the operator may use the
+protocol's single pre-publication retry after a definite failure.
 
 ## Autonomous Execution
 
@@ -250,8 +256,8 @@ with a new mode-0700 directory outside the checkout. The brief contains only loc
 public-safe context and research evidence, slug, and front matter requirements. Never provide
 the raw private note, credentials, or other queue items. The runner writes `candidate.mdx`
 and `review.json` privately on success; use the report as `GATE_REPORT`. Next, run the
-post-verification editorial cover generator using the validated slug. **Pilot prepare stops
-at the submission boundary in the pilot protocol.** The following combined generate and
+post-verification editorial cover generator using the validated slug. **Pilot resume must
+pass the fresh source checks and claim the blog before install.** The following combined generate and
 install sequence is for legacy runs only:
 ```bash
 python3 scripts/pipeline-cover.py generate "$RUN_DIR" "$SLUG" --env-file /Users/tarekalaaddin/projects/code/tarek-alaaddin/.env.local &&
