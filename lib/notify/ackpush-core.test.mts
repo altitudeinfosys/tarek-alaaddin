@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import { verifyAckPushSignature, switchActionFrom, parseVisitorContact, fitMessage, jobHint, occurredAtFrom, isStaleSwitchEvent } from './ackpush-core.ts'
+import { recordBlogDelivery, verifyAckPushSignature, switchActionFrom, parseVisitorContact, fitMessage, jobHint, occurredAtFrom, isStaleSwitchEvent } from './ackpush-core.ts'
 
 const SECRET = 'whsec_test'
 const sign = (t: number, body: string, secret = SECRET) =>
@@ -59,4 +59,30 @@ test('late retries older than the last switch change are stale', () => {
   assert.equal(isStaleSwitchEvent(at, new Date('2026-11-14T09:55:00Z')), false)
   assert.equal(isStaleSwitchEvent(at, null), false)
   assert.equal(isStaleSwitchEvent(occurredAtFrom({ occurred_at: 'garbage' }), new Date()), false)
+})
+
+test('signed blog deliveries require matching delivery IDs and durable insert before success', async () => {
+  const payload = {
+    id: 'whd_123', event: 'message.answered',
+    message: { id: '00000000-0000-0000-0000-000000000001', title: 'private', metadata: { source: 'blog-approval' } },
+    response: { action_key: 'publish_now', text: 'private' },
+  }
+  const raw = JSON.stringify(payload)
+  const signature = sign(1000, raw)
+  assert.equal(verifyAckPushSignature(SECRET, signature, Buffer.from(raw), 999), true)
+  assert.equal(verifyAckPushSignature(SECRET, signature, raw, 699), false)
+  assert.equal(verifyAckPushSignature(SECRET, signature, raw.replace('123', '124'), 999), false)
+  const rows = new Map<string, string>()
+  const insert = async (key: string, value: string) => {
+    if (!rows.has(key)) rows.set(key, value)
+  }
+  assert.equal(await recordBlogDelivery({}, null, true, insert), null)
+  assert.equal(await recordBlogDelivery(payload, payload.id, false, insert), 503)
+  for (const id of [null, 'whd_124', 'bad']) {
+    assert.equal(await recordBlogDelivery(payload, id, true, insert), 400)
+  }
+  assert.equal(await recordBlogDelivery(payload, payload.id, true, async () => { throw Error('private') }), 503)
+  assert.equal(rows.size, 0)
+  for (let i = 0; i < 2; i++) assert.equal(await recordBlogDelivery(payload, payload.id, true, insert), 204)
+  assert.deepEqual([...rows], [['blog-receipt:whd_123', JSON.stringify({ message: payload.message.id, event: payload.event })]])
 })

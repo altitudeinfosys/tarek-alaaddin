@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { setAiEnabled, notifySwitchChanged, aiSwitchUpdatedAt } from '@/lib/ai-guard'
-import { verifyAckPushSignature, switchActionFrom, occurredAtFrom, isStaleSwitchEvent } from '@/lib/notify/ackpush'
+import { db, appSettings } from '@/lib/db'
+import { recordBlogDelivery, verifyAckPushSignature, switchActionFrom, occurredAtFrom, isStaleSwitchEvent } from '@/lib/notify/ackpush'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'not_configured' }, { status: 503 })
   }
 
-  const raw = await request.text()
+  const raw = Buffer.from(await request.arrayBuffer())
   const valid = verifyAckPushSignature(secret, request.headers.get('ackpush-signature'), raw, Math.floor(Date.now() / 1000))
   if (!valid) {
     return NextResponse.json({ error: 'invalid_signature' }, { status: 401 })
@@ -23,10 +24,20 @@ export async function POST(request: NextRequest) {
 
   let payload: unknown
   try {
-    payload = JSON.parse(raw)
+    payload = JSON.parse(raw.toString('utf8'))
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   }
+
+  const receipt = await recordBlogDelivery(
+    payload,
+    request.headers.get('ackpush-delivery'),
+    process.env.BLOG_APPROVAL_WEBHOOK === '1' && !!process.env.DATABASE_URL,
+    async (key, value) => {
+      await db.insert(appSettings).values({ key, value }).onConflictDoNothing({ target: appSettings.key })
+    },
+  )
+  if (receipt !== null) return new NextResponse(null, { status: receipt })
 
   const action = switchActionFrom(payload)
   if (!action) {
