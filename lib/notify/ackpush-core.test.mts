@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import { recordBlogDelivery, verifyAckPushSignature, switchActionFrom, parseVisitorContact, fitMessage, jobHint, occurredAtFrom, isStaleSwitchEvent } from './ackpush-core.ts'
+import { blogWake, recordBlogDelivery, verifyAckPushSignature, switchActionFrom, parseVisitorContact, fitMessage, jobHint, occurredAtFrom, isStaleSwitchEvent } from './ackpush-core.ts'
 
 const SECRET = 'whsec_test'
 const sign = (t: number, body: string, secret = SECRET) =>
@@ -65,7 +65,7 @@ test('signed blog deliveries require matching delivery IDs and durable insert be
   const payload = {
     id: 'whd_123', event: 'message.answered',
     message: { id: '00000000-0000-0000-0000-000000000001', title: 'private', metadata: { source: 'blog-approval' } },
-    response: { action_key: 'publish_now', text: 'private' },
+    response: { action_key: 'yes', text: 'private' },
   }
   const raw = JSON.stringify(payload)
   const signature = sign(1000, raw)
@@ -74,7 +74,9 @@ test('signed blog deliveries require matching delivery IDs and durable insert be
   assert.equal(verifyAckPushSignature(SECRET, signature, raw.replace('123', '124'), 999), false)
   const rows = new Map<string, string>()
   const insert = async (key: string, value: string) => {
-    if (!rows.has(key)) rows.set(key, value)
+    if (rows.has(key)) return false
+    rows.set(key, value)
+    return true
   }
   assert.equal(await recordBlogDelivery({}, null, true, insert), null)
   assert.equal(await recordBlogDelivery(payload, payload.id, false, insert), 503)
@@ -83,6 +85,28 @@ test('signed blog deliveries require matching delivery IDs and durable insert be
   }
   assert.equal(await recordBlogDelivery(payload, payload.id, true, async () => { throw Error('private') }), 503)
   assert.equal(rows.size, 0)
-  for (let i = 0; i < 2; i++) assert.equal(await recordBlogDelivery(payload, payload.id, true, insert), 204)
+  const wakes: string[] = []
+  const wake = async (id: string) => {
+    wakes.push(id)
+    throw Error('offline')
+  }
+  for (let i = 0; i < 2; i++) assert.equal(await recordBlogDelivery(payload, payload.id, true, insert, wake), 204)
+  assert.deepEqual(wakes, [payload.id])
   assert.deepEqual([...rows], [['blog-receipt:whd_123', JSON.stringify({ message: payload.message.id, event: payload.event })]])
+})
+
+test('T3 wake signs only the opaque delivery ID and a fixed poll instruction', async () => {
+  const { body, signature } = blogWake('whd_123', 'synthetic-relay')
+  assert.deepEqual(JSON.parse(body), { id: 'whd_123', kind: 'blog-poll' })
+  assert.equal(signature, createHmac('sha256', 'synthetic-relay').update(body).digest('hex'))
+  const payload = {
+    id: 'whd_124', event: 'message.snoozed',
+    message: { id: '00000000-0000-0000-0000-000000000001', metadata: { source: 'blog-approval' } },
+  }
+  let wakes = 0
+  const wake = async () => { wakes++ }
+  assert.equal(await recordBlogDelivery(payload, payload.id, true, async () => true, wake), 204)
+  payload.event = 'message.answered'
+  assert.equal(await recordBlogDelivery(payload, payload.id, true, async () => { throw Error() }, wake), 503)
+  assert.equal(wakes, 0)
 })

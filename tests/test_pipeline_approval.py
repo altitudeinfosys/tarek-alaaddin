@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 from urllib.error import HTTPError
@@ -32,7 +33,10 @@ class Approval(unittest.TestCase):
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
         enter = self.stack.enter_context
-        self.root = Path(enter(tempfile.TemporaryDirectory())).resolve()
+        home = Path(enter(tempfile.TemporaryDirectory())).resolve()
+        self.root = home / ".blog-approvals"
+        self.root.mkdir(mode=0o700)
+        enter(patch.dict(os.environ, HOME=str(home)))
         self.key, self.device, self.page = (str(uuid4()) for _ in range(3))
         enter(patch.dict(os.environ, BLOG_APPROVAL="1", BLOG_APPROVAL_DEVICE_ID=self.device,
                          ACKPUSH_API_TOKEN="fake"))
@@ -46,8 +50,9 @@ class Approval(unittest.TestCase):
         self.run = self.root / self.key
         self.run.mkdir(mode=0o700)
         self.review = self.run / "review.json"
-        self.review.write_text(json.dumps(make_report()))
-        (self.run / "candidate.mdx").write_bytes(SYNTHETIC_MDX)
+        self.note = dict(id=str(uuid4()), updated_at=iso(self.now), tags=["tarekalaaddin"],
+                         title="An exact topic", content="Never send the private body",
+                         is_archived=False, is_locked=False)
         self.sent = []
 
     def transport(self, message_id=None, payload=None):
@@ -58,14 +63,32 @@ class Approval(unittest.TestCase):
             return {"id": self.msg["id"], "state": "queued"}
         return self.msg
 
-    def submit(self):
+    def submit(self, *, share=("x", "linkedin"), delay=False):
         with worker.ledger() as db:
-            worker.submit(db, self.key, "fixture", self.page)
+            worker.submit(db, self.key, "fixture", self.page, self.note, share=share, delay=delay)
+
+    def stdin(self):
+        return patch.object(sys, "stdin", io.StringIO(json.dumps({"note": self.note})))
+
+    def write(self):
+        self.step(worker.start, self.note)
+        with self.stdin():
+            worker.guard(self.review, None, b"screened brief", "editorial")
+        raw = json.dumps(make_report()).encode()
+        worker.guard(self.review, None, raw, "reviewed")
+        self.review.write_bytes(raw)
+        (self.run / "candidate.mdx").write_bytes(SYNTHETIC_MDX)
+
+    def claim_blog(self):
+        self.write()
+        self.step(worker.claim, "blog")
 
     def step(self, fn=worker.poll, *args):
         # Reopen durable state between every operation, including uncertain sends.
         with worker.ledger() as db:
             job = worker.load(db, self.key)
+            if fn is worker.claim or (fn is worker.retry and args == ("send",)):
+                args = (*args, self.note)
             fn(db, job, *args)
             return job
 
@@ -73,6 +96,135 @@ class Approval(unittest.TestCase):
         self.msg.update(state="answered",
                         response=dict(action_key=action, responded_at=iso(self.now), channel=channel),
                         events=[dict(to_state="answered", data=dict(device_id=device or self.device, action_key=action))])
+
+    def test_source_revision_or_body_change_holds_even_if_restored(self):
+        self.submit()
+        self.answer("yes")
+        self.step()
+        original = worker.source(self.note)
+        for change in (dict(updated_at=iso(self.now + 1)), dict(title="New title"),
+                       dict(content="new body"), dict(id=str(uuid4()))):
+            self.assertNotEqual(worker.source({**self.note, **change}), original)
+        with self.assertRaises(ValueError):
+            self.step(worker.start, {**self.note, "content": "new body"})
+        self.assertEqual(self.step()["state"], "source_hold")
+        with self.assertRaises(ValueError):
+            self.step(worker.start, self.note)
+
+    def test_private_or_untagged_source_and_duplicate_slots(self):
+        for change in (dict(is_locked=True), dict(is_archived=True), dict(tags=[]),
+                       dict(tags=["tarekalaaddin", "done"]), dict(title="topic\nother")):
+            with patch.dict(self.note, change), self.assertRaises(ValueError):
+                self.submit()
+        self.submit()
+        other = str(uuid4())
+        (self.root / other).mkdir(mode=0o700)
+        with worker.ledger() as db, self.assertRaises(sqlite3.IntegrityError):
+            worker.submit(db, other, "other", str(uuid4()), {**self.note, "title": "new title"})
+        self.assertEqual(len(self.sent), 1)
+        self.assertNotIn(self.note["content"].encode(), (self.root / "jobs.sqlite").read_bytes())
+
+    def test_wake_only_polls_and_restart_does_not_reissue_writing(self):
+        self.submit()
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            worker.poll_all()
+            self.assertFalse(output.getvalue())
+            self.answer("yes")
+            worker.poll_all()
+            self.step(worker.start, self.note)
+            worker.poll_all()
+        self.assertEqual(output.getvalue().splitlines(), [self.key])
+        with self.assertRaises(ValueError):
+            self.step(worker.start, self.note)
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+        self.assertEqual(len(self.sent), 1)
+
+    def test_actual_lanes_and_cover_cannot_start_without_yes(self):
+        self.submit()
+        brief = self.run / "public-brief.txt"
+        brief.write_text("Public https://example.test/modular-harnesses")
+        args = SimpleNamespace(run_dir=self.run, public_brief=brief, confirm_public_input=True)
+        with patch.object(editor, "run") as lanes, patch.object(cover, "_call_openai_images") as images:
+            with self.stdin(), self.assertRaises(ValueError):
+                editor.editorial(args)
+            brief.unlink()
+            self.review.write_text(json.dumps(make_report()))
+            (self.run / "candidate.mdx").write_bytes(SYNTHETIC_MDX)
+            with self.stdin(), self.assertRaises(ValueError):
+                cover.generate(self.run, "fixture", repo_root=self.root, env={"OPENAI_API_KEY": "fake"})
+            lanes.assert_not_called()
+            images.assert_not_called()
+
+    def test_real_runner_only_after_start_and_cannot_replace_verified_output(self):
+        self.submit()
+        self.answer("yes")
+        self.step()
+        self.step(worker.start, self.note)
+        brief = self.run / "public-brief.txt"
+        brief.write_text("Public https://example.test/modular-harnesses")
+        first = dict(type="result", is_error=False, subtype="success",
+                     modelUsage={editor.FABLE: {}}, result=SYNTHETIC_MDX.decode())
+        success = dict(status="SUCCESS", response=json.dumps(dict(make_report(), mdx=SYNTHETIC_MDX.decode())))
+        with self.stdin(), patch.object(editor, "run", side_effect=[json.dumps(first), json.dumps(success)]) as lanes:
+            editor.editorial(SimpleNamespace(run_dir=self.run, public_brief=brief, confirm_public_input=True))
+        self.assertEqual(lanes.call_count, 2)
+        raw = self.review.read_bytes()
+        changed = SYNTHETIC_MDX + b"extra prose"
+        (self.run / "candidate.mdx").write_bytes(changed)
+        self.review.write_text(json.dumps(make_report(changed)))
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+        (self.run / "candidate.mdx").write_bytes(SYNTHETIC_MDX)
+        self.review.write_bytes(raw)
+        self.step(worker.claim, "blog")
+        with patch.dict(self.note, updated_at=iso(self.now+5)), self.stdin(), self.assertRaises(ValueError):
+            worker.guard(self.review, "fixture", raw, "push")
+        self.assertEqual(self.step()["state"], "source_hold")
+
+    def test_topic_edit_after_writing_blocks_image_and_blog(self):
+        self.submit()
+        self.answer("yes")
+        self.step()
+        self.write()
+        with patch.dict(self.note, content="changed"), self.stdin(), \
+                patch.object(cover, "_call_openai_images") as images, self.assertRaises(ValueError):
+            cover.generate(self.run, "fixture", repo_root=self.root, env={"OPENAI_API_KEY": "fake"})
+        images.assert_not_called()
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "blog")
+
+    def test_changed_topic_after_live_never_starts_a_share(self):
+        self.publish_blog()
+        with patch.dict(self.note, tags=[]), self.assertRaises(ValueError):
+            self.step(worker.claim, "x")
+        with self.assertRaises(ValueError):
+            self.step(worker.claim, "linkedin")
+        self.assertEqual(self.step(worker.finish)["state"], "done")
+
+    def test_queue_prompt_mismatch_holds_without_writing(self):
+        self.submit()
+        self.answer("yes")
+        for field in ("title", "body"):
+            with patch.dict(self.msg, {field: "other"}), self.assertRaises(ValueError):
+                self.step()
+        with patch.dict(self.msg["metadata"], scope="stale"), self.assertRaises(ValueError):
+            self.step()
+        with self.assertRaises(ValueError):
+            self.step(worker.start, self.note)
+
+    def test_blog_only_never_authorizes_browser_post(self):
+        self.submit(share=())
+        self.assertIn("Blog only", self.msg["body"])
+        self.answer("yes")
+        self.step()
+        self.claim_blog()
+        self.step(worker.reconcile, "blog", "live")
+        for target in worker.SOCIAL:
+            with self.assertRaises(ValueError):
+                self.step(worker.claim, target)
+        self.assertEqual(self.step(worker.finish)["state"], "done")
+        self.assertNotIn("actions", self.sent[-1])
 
     def test_app_scoped_transport_and_no_redirects(self):
         # Exercise the original urllib adapter without any sockets.
@@ -98,41 +250,35 @@ class Approval(unittest.TestCase):
     def test_no_answer_snooze_expiry(self):
         self.submit()
         self.assertNotIn("fixture", json.dumps(self.sent))
-        self.assertEqual(self.msg["actions"][1]["snooze_seconds"], 3600)
+        self.assertEqual(self.msg["actions"][2]["snooze_seconds"], 3600)
         for state in ["sent", "snoozed", "queued", "sent"]:
             self.msg["state"] = state
             self.assertEqual(self.step()["state"], "waiting")
             with self.assertRaises(ValueError):
                 self.step(worker.claim, "blog")
         self.now += 86400
-        self.answer("publish_now")
+        self.answer("yes")
         self.assertEqual(self.step()["state"], "expired")
         self.assertEqual(len(self.sent), 1)
 
-    def test_more_rejects_old_message_skip_is_terminal(self):
+    def test_no_is_terminal_and_question_is_exact(self):
         self.submit()
-        old = self.msg
-        self.answer("more")
-        self.assertEqual(self.step()["generation"], 2)
-        self.assertEqual(len(self.msg["actions"]), 2)
-        new, self.msg = self.msg, old
-        self.answer("publish_now")
+        self.assertEqual(self.msg["title"], self.note["title"])
+        self.assertNotIn(self.note["content"], json.dumps(self.sent))
+        self.assertEqual([a["label"] for a in self.msg["actions"]], ["Yes", "No", "Snooze 1h"])
+        self.answer("no")
+        self.assertEqual(self.step()["state"], "declined")
+        self.answer("yes")
+        self.assertEqual(self.step()["state"], "declined")
         with self.assertRaises(ValueError):
-            self.step()
-        self.msg = new
-        self.answer("skip")
-        self.assertEqual(self.step()["state"], "skipped")
-        self.answer("publish_later")
-        self.assertEqual(self.step()["state"], "skipped")
-        self.assertEqual(len(self.sent), 2)
+            self.step(worker.start, self.note)
+        self.assertEqual(len(self.sent), 1)
 
     def test_delayed_response_and_duplicate_poll(self):
-        self.submit()
-        self.answer("more")
-        self.step()
+        self.submit(delay=True)
         self.assertNotIn("send_at", self.msg)
         self.now += 123
-        self.answer("publish_later")
+        self.answer("yes")
         self.msg["response"] = [self.msg["response"]]
         due = self.now + 3600
         self.now += 300
@@ -142,12 +288,12 @@ class Approval(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.step(worker.claim, "blog")
         self.now += 1
-        self.step(worker.claim, "blog")
+        self.claim_blog()
 
     def test_wrong_action_generation_or_missing_receipt(self):
         self.submit()
         for key, value in (("id", str(uuid4())), ("metadata", {}), ("actions", [])):
-            self.answer("publish_now")
+            self.answer("yes")
             with patch.dict(self.msg, {key: value}), self.assertRaises(ValueError):
                 self.step()
         self.answer("publish_later")
@@ -175,7 +321,7 @@ class Approval(unittest.TestCase):
                 self.submit()
         self.api.assert_not_called()
         self.submit()
-        self.answer("publish_now", self.pixel)
+        self.answer("yes", self.pixel)
         with patch.dict(os.environ, BLOG_APPROVAL_DEVICE_IDS=f"{self.device},{uuid4()}"), self.assertRaises(ValueError):
             self.step()
         os.environ["BLOG_APPROVAL_DEVICE_IDS"] = f"{self.pixel}, {self.device}"
@@ -187,7 +333,7 @@ class Approval(unittest.TestCase):
             job = worker.load(db, self.key)
             job.pop("devices")
             worker.save(db, job, device=self.device)
-        self.answer("publish_now")
+        self.answer("yes")
         with patch.dict(os.environ):
             self.pair()
             with self.assertRaises(ValueError):
@@ -200,11 +346,11 @@ class Approval(unittest.TestCase):
         self.msg["deliveries"].append(dict(device_id=self.pixel, status="failed"))
         self.assertEqual(self.step()["state"], "waiting")
         self.now += 3600
-        self.answer("publish_now", self.device)
+        self.answer("yes", self.device)
         self.assertEqual(self.step()["approved_by"], self.device)
-        self.answer("more", self.pixel)
+        self.answer("no", self.pixel)
         self.assertEqual(self.step()["generation"], 1)
-        self.step(worker.claim, "blog")
+        self.claim_blog()
         with self.assertRaises(ValueError):
             self.step(worker.claim, "blog")
         self.assertEqual(len(self.sent), 1)
@@ -214,14 +360,14 @@ class Approval(unittest.TestCase):
     def test_pixel_wins_and_concurrent_duplicate_workers_get_one_claim(self):
         self.pair()
         self.submit()
-        self.answer("publish_now", self.pixel)
+        self.answer("yes", self.pixel)
         barrier = threading.Barrier(2)
 
         def resume():
             barrier.wait(timeout=5)
             self.step()
             try:
-                return self.step(worker.claim, "blog")["approved_by"]
+                return self.step(worker.start, self.note)["approved_by"]
             except ValueError:
                 return "held"
 
@@ -229,36 +375,32 @@ class Approval(unittest.TestCase):
             attempts = [pool.submit(resume) for _ in range(2)]
             self.assertCountEqual([a.result() for a in attempts], [self.pixel, "held"])
         self.assertEqual(self.api.call_count, 2)  # One POST and one GET.
-        self.assertEqual(self.step()["blog"], "claimed")
+        self.assertTrue(self.step()["writing"])
 
-    def test_shared_snooze_and_more_then_pixel_can_approve_only_generation_two(self):
+    def test_shared_snooze_and_stale_generation_then_late_pixel_yes(self):
         self.pair()
         self.submit()
         self.msg["state"] = "snoozed"
         self.assertEqual(self.step()["state"], "waiting")
-        self.now += 3600
-        self.answer("more", self.device)
-        old = self.msg
-        self.assertEqual(self.step()["generation"], 2)
-        second, self.msg = self.msg, old
-        self.answer("publish_now", self.pixel)
         with self.assertRaises(ValueError):
+            self.step(worker.start, self.note)
+        self.now += 3600
+        self.answer("yes", self.pixel)
+        with patch.dict(self.msg["metadata"], generation=0), self.assertRaises(ValueError):
             self.step()
-        self.msg = second
         self.msg["deliveries"] = [dict(device_id=self.device, status="failed"),
                                   dict(device_id=self.pixel, status="sent")]
-        self.answer("publish_later", self.pixel)
         self.assertEqual(self.step()["approved_by"], self.pixel)
-        self.answer("skip", self.device)
-        self.assertEqual(self.step()["due"], self.now + 3600)
-        self.assertEqual(len(self.sent), 2)
+        self.answer("no", self.device)
+        self.assertEqual(self.step()["due"], self.now)
+        self.assertEqual(len(self.sent), 1)
 
     def assert_ineligible_winner(self, channel, device):
         self.pair()
         self.submit()
-        self.answer("publish_now", device, channel)
+        self.answer("yes", device, channel)
         self.assertEqual(self.step()["state"], "closed")
-        self.answer("publish_now", self.pixel)
+        self.answer("yes", self.pixel)
         self.assertEqual(self.step()["state"], "closed")
         with self.assertRaises(ValueError):
             self.step(worker.claim, "blog")
@@ -276,8 +418,6 @@ class Approval(unittest.TestCase):
     def test_competing_answers_and_duplicate_workers_settle_only_once(self):
         self.pair()
         self.submit()
-        self.answer("more")
-        self.step()
         barrier = threading.Barrier(2)
 
         def contend(action, device):
@@ -291,17 +431,17 @@ class Approval(unittest.TestCase):
                 return job["state"]
 
         with ThreadPoolExecutor(2) as pool:
-            delayed = pool.submit(contend, "publish_later", self.pixel)
-            skip = pool.submit(contend, "skip", self.device)
-            self.assertEqual(delayed.result(), skip.result())
-        self.assertIn(delayed.result(), ("approved", "skipped"))
-        self.assertEqual(self.step()["state"], delayed.result())
-        self.assertEqual(len(self.sent), 2)
-        self.assertEqual(self.api.call_count, 4)  # One POST and GET per generation.
+            yes = pool.submit(contend, "yes", self.pixel)
+            no = pool.submit(contend, "no", self.device)
+            self.assertEqual(yes.result(), no.result())
+        self.assertIn(yes.result(), ("approved", "declined"))
+        self.assertEqual(self.step()["state"], yes.result())
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.api.call_count, 2)
 
     def test_native_event_without_expo_receipt_and_server_skew(self):
         self.submit()
-        self.answer("publish_now")
+        self.answer("yes")
         self.msg.pop("deliveries")
         for changes in ({"created_at": iso(self.now - 121)}, {"expires_at": iso(self.now + 86401)},
                         {"events": []}, {"events": self.msg["events"] * 2}):
@@ -313,14 +453,14 @@ class Approval(unittest.TestCase):
         self.msg["created_at"] = iso(self.now - 60)
         self.msg["response"]["responded_at"] = iso(self.now - 30)
         self.assertEqual(self.step()["state"], "approved")
-        self.step(worker.claim, "blog")
+        self.claim_blog()
         self.step()
         with self.assertRaises(ValueError):
             self.step(worker.claim, "blog")
 
     def test_fast_server_never_advances_due_or_extends_expiry(self):
         self.submit()
-        self.answer("publish_now")
+        self.answer("yes")
         self.now += 86350
         self.msg["response"]["responded_at"] = self.msg["expires_at"]
         with self.assertRaises(ValueError):
@@ -335,9 +475,9 @@ class Approval(unittest.TestCase):
 
     def test_lock_collision_waits_for_release_then_guard_resumes_once(self):
         self.submit()
-        self.answer("publish_now")
+        self.answer("yes")
         self.step()
-        self.step(worker.claim, "blog")
+        self.claim_blog()
         with (self.root / "lock").open("a") as lock:
             worker.fcntl.flock(lock, worker.fcntl.LOCK_EX)
             with patch.object(worker, "LOCK_WAIT", 0), self.assertRaises(TimeoutError):
@@ -364,25 +504,19 @@ class Approval(unittest.TestCase):
                 with self.assertRaises(expected):
                     adapter.api(payload={"title": "synthetic"})
 
-    def test_rejected_second_prompt_allows_one_controlled_retry(self):
-        self.submit()
-        self.answer("more")
-        first = self.msg
-        self.api.side_effect = [first, worker.Rejected()]
+    def test_rejected_prompt_allows_one_controlled_retry(self):
+        self.api.side_effect = worker.Rejected()
         with self.assertRaises(worker.Rejected):
-            self.step()
+            self.submit()
         self.assertEqual(self.step()["state"], "send_rejected")
         with self.assertRaises(ValueError):
             self.step(worker.retry, "send")
         self.now += 60
         self.api.side_effect = self.transport
-        self.assertEqual(self.step(worker.retry, "send")["generation"], 2)
-        self.assertEqual(self.sent[1], self.api.call_args_list[-2].kwargs["payload"])
+        self.assertEqual(self.step(worker.retry, "send")["generation"], 1)
+        self.assertEqual(self.sent[0], self.api.call_args_list[-2].kwargs["payload"])
         with self.assertRaises(ValueError):
             self.step(worker.retry, "send")
-        self.msg = first
-        with self.assertRaises(ValueError):
-            self.step()
 
     def test_retry_limit_and_retired_send_keep_tombstones(self):
         self.api.side_effect = worker.Rejected()
@@ -405,7 +539,7 @@ class Approval(unittest.TestCase):
             self.submit()
         payload = self.api.call_args.kwargs["payload"]
         self.transport(payload=payload)
-        self.answer("publish_now")
+        self.answer("yes")
         self.api.side_effect = self.transport
         with self.assertRaises(ValueError):
             self.step(worker.retry, "send")
@@ -419,9 +553,9 @@ class Approval(unittest.TestCase):
 
     def publish_blog(self):
         self.submit()
-        self.answer("publish_now")
+        self.answer("yes")
         self.step()
-        self.step(worker.claim, "blog")
+        self.claim_blog()
         self.step(worker.reconcile, "blog", "live")
 
     def test_expired_live_finish_only_never_starts_social_or_guesses_claim(self):
@@ -461,26 +595,27 @@ class Approval(unittest.TestCase):
             self.step(worker.retry, "final")
 
     def test_private_gate_stale_article_review_and_cover(self):
+        self.submit()
+        self.answer("yes")
+        self.step()
+        self.write()
         result = dict(image_bytes=make_valid_webp(), http_status=200, duration_ms=1)
-        with patch.object(cover, "_call_openai_images", return_value=(result, None)), \
+        with patch.object(cover, "_call_openai_images", return_value=(result, None)), self.stdin(), \
                 contextlib.redirect_stdout(io.StringIO()):
             cover.generate(self.run, "fixture", repo_root=self.root, env={"OPENAI_API_KEY": "fake"})
-        self.submit()
         raw = self.review.read_bytes()
         with self.assertRaises(ValueError):
             worker.guard(self.review, "fixture", raw, "install")
-        self.answer("publish_now")
-        self.step()
         self.step(worker.claim, "blog")
         worker.guard(self.review, "fixture", raw, "stage")
         for file in [self.review, self.run / "cover.webp", self.run / "candidate.mdx"]:
             data = file.read_bytes()
             file.write_bytes(data + b" ")
-            with self.assertRaises(ValueError):
+            with self.stdin(), self.assertRaises(ValueError):
                 worker.guard(self.review, "fixture", raw, "push")
             file.write_bytes(data)
         self.now += 86400
-        with self.assertRaises(ValueError):
+        with self.stdin(), self.assertRaises(ValueError):
             worker.guard(self.review, "fixture", raw, "push")
 
     def test_install_stage_push_require_live_claim_even_when_flag_lost(self):
@@ -498,7 +633,7 @@ class Approval(unittest.TestCase):
 
         def command(name, *args):
             return subprocess.run(["python3", "scripts/" + name, *args], cwd=repo,
-                                  capture_output=True).returncode
+                                  input=json.dumps({"note": self.note}).encode(), capture_output=True).returncode
 
         git("init", "-q")
         git("commit", "--allow-empty", "-qm", "base")
@@ -519,9 +654,9 @@ class Approval(unittest.TestCase):
             push = ("pipeline-gate.py", "push", "fixture", self.review)
             self.assertNotEqual(command(*install), 0)
             self.assertFalse((repo / "content/blog/fixture.mdx").exists())
-            self.answer("publish_now")
+            self.answer("yes")
             self.step()
-            self.step(worker.claim, "blog")
+            self.claim_blog()
             with patch.dict(os.environ, BLOG_APPROVAL="0"):
                 self.assertNotEqual(command(*install), 0)
             self.assertEqual(command(*install), 0)
@@ -533,9 +668,9 @@ class Approval(unittest.TestCase):
 
     def test_retired_claim_cannot_be_replayed_or_ledger_recreated(self):
         self.submit()
-        self.answer("publish_now")
+        self.answer("yes")
         self.step()
-        self.step(worker.claim, "blog")
+        self.claim_blog()
         self.step(worker.reconcile, "blog", "abandoned")
         with self.assertRaises(ValueError):
             self.step(worker.claim, "blog")
@@ -549,8 +684,9 @@ class Approval(unittest.TestCase):
 
     def test_unknown_final_does_not_resend(self):
         self.submit()
-        self.answer("publish_now")
+        self.answer("yes")
         self.step()
+        self.write()
         for target, result in [("blog", "live"), ("x", "omitted"), ("linkedin", "omitted")]:
             self.step(worker.claim, target)
             self.step(worker.reconcile, target, result)
@@ -591,9 +727,9 @@ class Approval(unittest.TestCase):
     def test_noon_approval_crash_partial_reconciliation_and_final_outbox(self):
         self.submit()
         self.now += 3600
-        self.answer("publish_now")
+        self.answer("yes")
         self.assertEqual(self.step()["due"], self.now)
-        self.step(worker.claim, "blog")
+        self.claim_blog()
         with self.assertRaises(ValueError):
             self.step(worker.claim, "blog")
         with patch.dict(worker.GATE, verify_live=lambda *a, **kw: worker.check(False)):

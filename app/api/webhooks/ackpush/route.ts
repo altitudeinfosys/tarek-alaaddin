@@ -1,10 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { setAiEnabled, notifySwitchChanged, aiSwitchUpdatedAt } from '@/lib/ai-guard'
 import { db, appSettings } from '@/lib/db'
-import { recordBlogDelivery, verifyAckPushSignature, switchActionFrom, occurredAtFrom, isStaleSwitchEvent } from '@/lib/notify/ackpush'
+import { blogWake, recordBlogDelivery, verifyAckPushSignature, switchActionFrom, occurredAtFrom, isStaleSwitchEvent } from '@/lib/notify/ackpush'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+async function wakeMini(delivery: string) {
+  const url = process.env.BLOG_APPROVAL_WAKE_URL
+  const secret = process.env.BLOG_APPROVAL_WAKE_SECRET
+  if (!url || !secret || new URL(url).protocol !== 'https:') return
+  const { body, signature } = blogWake(delivery, secret)
+  await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Blog-Signature': `sha256=${signature}` },
+    body,
+    redirect: 'error',
+    signal: AbortSignal.timeout(3000),
+  })
+}
 
 // AckPush calls this when Tarek answers a push from this site's AckPush app.
 // "Turn off AI" / "Turn AI back on" flip the AI switch. Every request must carry
@@ -34,8 +48,11 @@ export async function POST(request: NextRequest) {
     request.headers.get('ackpush-delivery'),
     process.env.BLOG_APPROVAL_WEBHOOK === '1' && !!process.env.DATABASE_URL,
     async (key, value) => {
-      await db.insert(appSettings).values({ key, value }).onConflictDoNothing({ target: appSettings.key })
+      const rows = await db.insert(appSettings).values({ key, value })
+        .onConflictDoNothing({ target: appSettings.key }).returning({ key: appSettings.key })
+      return rows.length === 1
     },
+    wakeMini,
   )
   if (receipt !== null) return new NextResponse(null, { status: receipt })
 

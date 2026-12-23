@@ -123,7 +123,8 @@ export async function recordBlogDelivery(
   payload: unknown,
   delivery: string | null,
   enabled: boolean,
-  insertOnce: (key: string, value: string) => Promise<void>,
+  insertOnce: (key: string, value: string) => Promise<boolean>,
+  wake?: (delivery: string) => Promise<void>,
 ): Promise<number | null> {
   const p = payload as {
     id?: unknown
@@ -137,9 +138,20 @@ export async function recordBlogDelivery(
       typeof message !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(message) ||
       typeof p.event !== 'string' || !/^message\.(answered|snoozed|expired|failed)$/.test(p.event)) return 400
   try {
-    await insertOnce(`blog-receipt:${delivery}`, JSON.stringify({ message, event: p.event }))
+    const inserted = await insertOnce(`blog-receipt:${delivery}`, JSON.stringify({ message, event: p.event }))
+    if (inserted && p.event === 'message.answered' && wake) {
+      // A committed receipt must survive a missed relay wake. The Mini also polls.
+      await wake(delivery).catch(() => {})
+    }
     return 204
   } catch {
     return 503
   }
+}
+
+// T3 signs the body alone. Never relay the original notification or response.
+export function blogWake(delivery: string, secret: string) {
+  const body = JSON.stringify({ kind: 'blog-poll', id: delivery })
+  const signature = createHmac('sha256', secret).update(body).digest('hex')
+  return { body, signature }
 }

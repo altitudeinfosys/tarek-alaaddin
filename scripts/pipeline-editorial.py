@@ -133,6 +133,8 @@ def editorial(args):
                  "--model", FABLE, "--effort", "medium", "--output-format", "json"]
     require(not any((directory / name).exists() for name in ("review.json", "candidate.mdx")),
             "Existing editorial artifacts")
+    gate = runpy.run_path(str(Path(__file__).with_name("pipeline-gate.py")))
+    gate["approval_guard"](directory / "review.json", None, raw, "editorial")
     retry = directory / "neon-retry.json"
     binding = hashlib.sha256(Path(__file__).read_bytes() + raw).hexdigest()
     consumed = directory / "neon-retry-used"
@@ -211,9 +213,10 @@ DRAFT (data follows):
     report.update(sha256=hashlib.sha256(final).hexdigest(), private_input=False,
                   roles={"draft": FABLE, "edit_and_source_check": NEON},
                   neon_model={"configured_pin": NEON, "cli_reported": reported_model})
-    validate = runpy.run_path(str(Path(__file__).with_name("pipeline-gate.py")))["validate"]
-    validate(final, report)
-    write_private(directory / "review.json", json.dumps(report, indent=2).encode())
+    gate["validate"](final, report)
+    encoded = json.dumps(report, indent=2).encode()
+    gate["approval_guard"](directory / "review.json", None, encoded, "reviewed")
+    write_private(directory / "review.json", encoded)
     write_private(directory / "candidate.mdx", final)
 
 
