@@ -42,7 +42,7 @@ export function fitMessage(message: AckPushMessage): AckPushMessage {
 export function verifyAckPushSignature(
   secret: string,
   header: string | null,
-  rawBody: string,
+  rawBody: string | Uint8Array,
   nowSeconds: number,
   toleranceSeconds = 300
 ): boolean {
@@ -52,9 +52,10 @@ export function verifyAckPushSignature(
     const i = piece.indexOf('=')
     if (i > 0) parts[piece.slice(0, i).trim()] = piece.slice(i + 1).trim()
   }
+  if (!/^\d+$/.test(parts.t ?? '')) return false
   const t = Number(parts.t)
   if (!Number.isInteger(t) || !parts.v1 || Math.abs(nowSeconds - t) > toleranceSeconds) return false
-  const expected = createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex')
+  const expected = createHmac('sha256', secret).update(`${parts.t}.`).update(rawBody).digest('hex')
   const a = Buffer.from(expected)
   const b = Buffer.from(parts.v1)
   return a.length === b.length && timingSafeEqual(a, b)
@@ -114,4 +115,31 @@ export function parseVisitorContact(name: unknown, email: unknown): { ok: true; 
 export function jobHint(jobDescription: string, max = 140): string {
   const line = jobDescription.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
   return clip(line, max)
+}
+
+// Call only after signature verification. A receipt is a hint for reconciliation,
+// never an authorization. Do not retain message text, responses or metadata.
+export async function recordBlogDelivery(
+  payload: unknown,
+  delivery: string | null,
+  enabled: boolean,
+  insertOnce: (key: string, value: string) => Promise<void>,
+): Promise<number | null> {
+  const p = payload as {
+    id?: unknown
+    event?: unknown
+    message?: { id?: unknown; metadata?: { source?: unknown } }
+  } | null
+  if (p?.message?.metadata?.source !== 'blog-approval') return null
+  if (!enabled) return 503
+  const message = p.message.id
+  if (!delivery || !/^whd_[1-9]\d{0,18}$/.test(delivery) || delivery !== p.id ||
+      typeof message !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(message) ||
+      typeof p.event !== 'string' || !/^message\.(answered|snoozed|expired|failed)$/.test(p.event)) return 400
+  try {
+    await insertOnce(`blog-receipt:${delivery}`, JSON.stringify({ message, event: p.event }))
+    return 204
+  } catch {
+    return 503
+  }
 }

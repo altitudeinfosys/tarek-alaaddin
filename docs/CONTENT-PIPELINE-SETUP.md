@@ -2,6 +2,9 @@
 
 > Automated blog-to-social-media pipeline: enter topics in a queue, auto-generate blog posts, and auto-post to X and LinkedIn using browser automation.
 
+[Optional AckPush approval pilot](BLOG-APPROVAL.md) is disabled by default. Its private
+preparation and resume rules supersede the autonomous steps below when enabled.
+
 ## How It Works (The Big Picture)
 
 ```

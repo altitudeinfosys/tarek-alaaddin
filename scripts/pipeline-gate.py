@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import os
+import runpy
 import re
 import struct
 import subprocess
@@ -494,6 +496,17 @@ def _cover_asset_for_report(report, slug):
     return expected
 
 
+def approval_guard(path, slug, raw, phase):
+    # A pilot run must stay gated even when a resumed shell loses its flag.
+    root = Path.home() / ".blog-approvals"
+    if os.getenv("BLOG_APPROVAL", "0") != "0" or root in path.resolve().parents:
+        worker = runpy.run_path(str(Path(__file__).with_name("pipeline_approval.py")))
+        try:
+            worker["guard"](path.absolute(), slug, raw, phase)
+        except Exception:
+            raise ValueError("Approval hold") from None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=["stage", "push", "live"])
@@ -503,7 +516,9 @@ def main():
     rel = candidate(args.slug)
     path = ROOT / rel
     require(not path.is_symlink(), "Candidate cannot be a symbolic link")
-    report = json.loads(args.report.read_text())
+    raw = args.report.read_bytes()
+    approval_guard(args.report, args.slug, raw, args.phase)
+    report = json.loads(raw)
     cover_rel = _cover_asset_for_report(report, args.slug)
     cover_path = (ROOT / cover_rel) if cover_rel else None
     if cover_path is not None:

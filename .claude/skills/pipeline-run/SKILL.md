@@ -22,6 +22,21 @@ If invoked with `dry-run`, run `python3 -B -m unittest discover -s tests -p 'tes
 from the checkout root and then STOP before Phase 0. Use synthetic fixtures only. No external
 providers, production data, network, Git push, PR, social, or queue/tag changes.
 
+## Optional AckPush pilot (off by default)
+
+Before autonomous execution, check the invocation and `BLOG_APPROVAL`. For
+`approval-prepare` or `approval-resume`, require `BLOG_APPROVAL=1` and follow
+[the pilot protocol](../../../docs/BLOG-APPROVAL.md) throughout. Stop on any missing
+configuration. With the flag set to anything except unset or `0`, reject ordinary
+invocations and topic overrides. Never fall through from a pilot invocation to the
+legacy path. Dry-run remains offline.
+
+Pilot rules override standing authorization, recovery, logging and social skill retries.
+Prepare ends after private cover generation and submission. Never install, build, stage,
+push, open a PR or share pending material. Resume handles only due jobs with durable
+per-target claims. Never use Notion status alone to resume or retry. Never log private
+content, tool payloads or raw errors.
+
 ## Autonomous Execution
 
 **This pipeline is designed to run fully autonomously as a scheduled task with no user present.** All required permissions are pre-configured in `.claude/settings.json`. Follow these rules at every phase:
@@ -235,7 +250,9 @@ with a new mode-0700 directory outside the checkout. The brief contains only loc
 public-safe context and research evidence, slug, and front matter requirements. Never provide
 the raw private note, credentials, or other queue items. The runner writes `candidate.mdx`
 and `review.json` privately on success; use the report as `GATE_REPORT`. Next, run the
-post-verification editorial cover generator and installer using the validated slug:
+post-verification editorial cover generator using the validated slug. **Pilot prepare stops
+at the submission boundary in the pilot protocol.** The following combined generate and
+install sequence is for legacy runs only:
 ```bash
 python3 scripts/pipeline-cover.py generate "$RUN_DIR" "$SLUG" --env-file /Users/tarekalaaddin/projects/code/tarek-alaaddin/.env.local &&
 python3 scripts/pipeline-cover.py install "$RUN_DIR" "$SLUG"
@@ -267,6 +284,8 @@ stops the slot. Do not retry the same topic or continue after one successful pub
 The local gate report must bind approval to the exact MDX; no build-time copy fixes.
 
 ### Phase 2 (continued): Build, Branch & PR
+
+In the pilot, enter only via approval-resume with a successful blog claim and guarded install.
 
 10. **Build and verify**:
     ```bash
@@ -357,6 +376,7 @@ Read `references/social-copy-formats.md` for format rules.
 
 ### Phase 5: Post to X
 
+In the pilot, obtain the corresponding target claim first and disable all repeat clicks.
 Before any posting action, including recovery, repeat the exact production article check
 from Phase 4. If the local report is missing or the digest does not match, stop; never post
 to either platform until the approved article is confirmed live.
@@ -369,6 +389,7 @@ to either platform until the approved article is confirmed live.
 
 ### Phase 6: Post to LinkedIn
 
+In the pilot, obtain the corresponding target claim first and disable all repeat clicks.
 Before any posting action, including recovery, repeat the exact production article check
 from Phase 4. If the local report is missing or the digest does not match, stop; never post
 to either platform until the approved article is confirmed live.

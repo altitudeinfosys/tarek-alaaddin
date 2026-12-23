@@ -697,7 +697,9 @@ def install(run_dir, slug, *, repo_root=ROOT):
     require(review_path.is_file() and not review_path.is_symlink(),
             "Missing approved review.json")
     draft_bytes = candidate_path.read_bytes()
-    report = json.loads(review_path.read_text("utf-8"))
+    raw = review_path.read_bytes()
+    gate["approval_guard"](review_path, slug, raw, "install")
+    report = json.loads(raw)
     cover = report.get("cover") if isinstance(report, dict) else None
 
     asset_bytes = None

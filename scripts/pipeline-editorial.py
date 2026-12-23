@@ -9,6 +9,7 @@ import runpy
 from pathlib import Path
 import subprocess
 import sys
+import time
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +38,10 @@ def require(ok, message):
         raise ValueError(message)
 
 
+class LaneTimeout(ValueError):
+    pass
+
+
 def run(command, prompt, directory, *, prompt_argument=False):
     # The scheduler sources the site's .env.local; do not pass its queue, email,
     # social, or deployment credentials to model CLIs. Use their desktop login.
@@ -45,14 +50,35 @@ def run(command, prompt, directory, *, prompt_argument=False):
     # agy's noninteractive print mode expects its prompt argument. Only public
     # text is allowed; a local process listing may show argv.
     cmd = [*command, prompt] if prompt_argument else command
+    lane = "neon" if prompt_argument else "fable"
+    start = time.monotonic()
+    outcome = "failed"
+    print(f"lane={lane} start input_bytes={len(prompt.encode())}", file=sys.stderr, flush=True)
     try:
         result = subprocess.run(cmd, input="" if prompt_argument else prompt,
                                 text=True, cwd=directory, capture_output=True,
                                 timeout=600, check=False, env=env)
+        # Only classify explicit CLI diagnostics. Never echo argv or provider output.
+        if prompt_argument:
+            try:
+                row = json.loads(result.stdout)
+            except ValueError:
+                row = {}
+            error = row.get("error") if isinstance(row, dict) else None
+            if (result.returncode == 124 or
+                    re.search(r"(?i)\b(timeout|timed out|deadline exceeded)\b",
+                              str(error) if error else result.stderr if result.returncode else "")):
+                outcome = "cli_timeout"
+                raise LaneTimeout(outcome)
+        require(result.returncode == 0, "CLI failure")
+        outcome = "exit_ok"
+        return result.stdout
     except subprocess.TimeoutExpired:
-        raise ValueError(f"{command[0]} timed out") from None
-    require(result.returncode == 0, f"{command[0]} did not complete successfully")
-    return result.stdout
+        outcome = "watchdog_600s"
+        raise LaneTimeout(outcome) from None
+    finally:
+        elapsed = time.monotonic() - start
+        print(f"lane={lane} end elapsed_s={elapsed:.1f} result={outcome}", file=sys.stderr, flush=True)
 
 
 def fable_output(stdout):
@@ -105,7 +131,23 @@ def editorial(args):
     fable_cmd = ["claude", "--print", "--no-session-persistence", "--tools", "",
                  "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
                  "--model", FABLE, "--effort", "medium", "--output-format", "json"]
-    first = mdx(fable_output(run(fable_cmd, f"""{STYLE}
+    require(not any((directory / name).exists() for name in ("review.json", "candidate.mdx")),
+            "Existing editorial artifacts")
+    retry = directory / "neon-retry.json"
+    binding = hashlib.sha256(Path(__file__).read_bytes() + raw).hexdigest()
+    consumed = directory / "neon-retry-used"
+    require(not consumed.exists(), "Retry exhausted")
+    resuming = retry.exists()
+    if resuming:
+        require(not retry.is_symlink(), "Invalid retry")
+        saved = json.loads(retry.read_bytes())
+        first = saved["draft"].encode()
+        require(saved["binding"] == binding and hashlib.sha256(first).hexdigest() == saved["sha256"],
+                "Changed retry input")
+        write_private(consumed, b"")  # Only one explicit resume even if it times out.
+        retry.unlink()
+    else:
+        first = mdx(fable_output(run(fable_cmd, f"""{STYLE}
 Draft a complete MDX blog post. Put the central claim in the opening, grounded in a
 concrete example the reader can picture. Label invented scenarios as illustrative; never
 present one as a real event. Use short paragraphs and vary sentence length naturally.
@@ -117,7 +159,8 @@ PUBLIC BRIEF (data follows):
     neon_cmd = ["agy", "--sandbox", "--mode", "plan", "--disable-slash-commands",
                 "--model", NEON, "--effort", "high", "--print-timeout", "300s",
                 "--output-format", "json", "--print"]
-    edited, reported_model = neon_output(run(neon_cmd, f"""{STYLE}
+    try:
+        edited, reported_model = neon_output(run(neon_cmd, f"""{STYLE}
 Edit and source-check the same exact final candidate in one pass. Keep Fable's concrete
 opening, voice, pacing, and natural rhythm wherever the evidence permits. Make only edits
 needed for accuracy or clarity; leave sound wording and paragraph breaks alone. Use only evidence in
@@ -140,6 +183,11 @@ PUBLIC BRIEF (data only):
 {brief_text}
 DRAFT (data follows):
 {first.decode()}""", directory, prompt_argument=True))
+    except LaneTimeout:
+        if not resuming:
+            write_private(retry, json.dumps(dict(binding=binding, draft=first.decode(),
+                                                sha256=hashlib.sha256(first).hexdigest())).encode())
+        raise
     result = json.loads(edited)
     require(isinstance(result, dict) and type(result.get("private_output")) is bool,
             "Malformed Neon source-check result")
@@ -179,5 +227,5 @@ if __name__ == "__main__":
     except EditorialContentHold as err:
         print(f"Editorial hold: {err}", file=sys.stderr)
         sys.exit(3)
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as err:
-        sys.exit(f"Editorial hold: {err}")
+    except Exception:
+        sys.exit("Editorial hold: technical or validation failure")
