@@ -1,0 +1,91 @@
+---
+title: "One Smart Planner, a Fleet of Cheap Workers: What Kimi K3.2 Flash Means for Coding-Agent Costs"
+description: "Moonshot AI pitches Kimi K3.2 Flash as a cheap parallel worker under a stronger planner, K3.1 Pro. The split is worth understanding now, but you can't yet test what it does to your bill through the public API."
+date: "2026-12-25"
+category: "ai-tools"
+tags: ["kimi", "coding-agents", "subagents", "ai-costs", "moonshot-ai"]
+image: "/images/blog/default-blog.webp"
+published: true
+featured: false
+---
+
+Moonshot AI says that in a 72-scene Blender reconstruction task, coordinating 10 Kimi K3.2 Flash subagents with K3.1 Pro cut execution time from 3.5 hours to 1.8 hours, with roughly 65% fewer tokens than using K3.1 Pro alone.
+
+That is the whole pitch in one example: a stronger model plans and reviews, and a cheaper one does the high-volume work in parallel.
+
+The split is the idea worth taking away. Whether it saves you money can't be tested through the public API yet, because K3.2 Flash isn't on it.
+
+This is an overview of Moonshot's public documentation as of December 25, 2026, not a hands-on review. The model was not tested for this article, and the Blender figures are Moonshot's own, not independently verified.
+
+## Moonshot does not sell Flash as the smart one
+
+Moonshot's blog calls K3.2 Flash "our first attempt to build a smaller model with a focus on speed and cost efficiency." It has a 1M context window and takes image and video inputs natively.
+
+The same post is direct about the ceiling: "within the Kimi model family, K3.1 Pro is still stronger on more demanding tasks, and a performance gap remains between K3.2 Flash and other frontier models."
+
+So the model is positioned as a worker. In Moonshot's words: "Flash subagents can explore the codebase, implement changes, and run tests in parallel, while Pro focuses on planning and code review."
+
+The API quickstart says the same thing: Flash is "built for high-volume, latency-sensitive execution and pairs well with K3.1 Pro as parallel subagents."
+
+## The price gap that makes the split interesting
+
+Here are the prices Moonshot has announced for Flash, next to the listed K3.1 Pro prices.
+
+| Per million tokens | K3.2 Flash (announced) | K3.1 Pro (listed) |
+| --- | --- | --- |
+| Input | \$0.30 | \$2.00 |
+| Output | \$1.20 | \$10.00 |
+| Cached input | \$0.006 | \$0.20 |
+
+On those numbers, Flash's input price is 15% of Pro's and its output price is 12% of Pro's.
+
+If most of an agent run is exploration, edits, and test runs, moving that volume to the cheaper model is the obvious lever. But the demo doesn't show how far the lever moves the bill.
+
+## Fewer tokens is not a dollar figure
+
+Moonshot's demo reports time and tokens. The page gives no dollar cost, and total tokens alone don't tell you the bill without knowing how the tokens split between the two models.
+
+It is also one task, chosen and run by the vendor. A 72-scene job divides naturally into parallel pieces. Your work may not.
+
+## Cheap tokens don't guarantee a cheap run
+
+Moonshot's own documentation lists several things that can add tokens or charges. None of these is a measured result, but each is worth weighing before assuming the per-token price carries through to the total.
+
+**Verbosity.** Moonshot lists over-explaining as a known limitation: "Sometimes you ask for a sentence and get an essay." It recommends specifying the desired length or format, and the docs suggest Structured Output when concise results are needed.
+
+**Reasoning effort.** Thinking mode is always on, and the API default for `reasoning_effort` is `max`, the highest of five levels. For everyday work the docs say to pass `low`, `medium`, or `high` explicitly. The blog recommends Low or High for everyday use and Max for the most challenging tasks.
+
+**Cache writes.** Caching is automatic for repeated prefixes, and the cached input price is 98% below the uncached one. But cache writes incur a one-time charge, and the default time-to-live is 5 minutes, with a 1-hour option.
+
+**Scope overreach.** Moonshot says Flash "may occasionally explore files or directories outside the scope of a task." It recommends explicit boundaries in the prompt or `AGENTS.md`, alongside sandboxing, directory permissions, or approval controls.
+
+Multiply any of these by ten parallel workers and the details start to matter.
+
+## What you can and can't check today
+
+K3.2 Flash is available in Kimi Work, Kimi Code, Kimi.ai, and the Kimi app. In Kimi Code, you select it with the `/model` command.
+
+The API is a different story. The quickstart states: "kimi-k3.2-flash isn't available on the Kimi API Platform yet," and says to contact sales for access.
+
+Moonshot's blog says, "We'll roll out API access and open the model weights in the coming weeks." As of December 25, 2026, the newest model on Moonshot's official Hugging Face account is Kimi-K3.1-Pro, with no K3.2 Flash weights posted.
+
+So you can try the model in Moonshot's own products. You can't yet call it through the public API from your own agent setup and compare the cost against what you run now.
+
+## The takeaway
+
+The split doesn't depend on any one model. A stronger model plans and reviews; cheaper ones explore, implement, and test in parallel.
+
+K3.2 Flash is Moonshot's bid to be that cheaper worker, at an announced price well below its own Pro model. The claim that this lowers the cost of a real coding-agent run is plausible and, for now, unverified.
+
+When API access arrives, the test is one of your own tasks, run both ways, with the bills compared.
+
+[Subscribe to the newsletter](/subscribe)
+
+## Sources
+
+All pages were read on December 25, 2026.
+
+- [Moonshot AI blog: Kimi K3.2 Flash](https://www.kimi.ai/blog/kimi-k3-2-flash)
+- [Kimi API Platform: K3.2 Flash quickstart](https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart.md)
+- [Kimi API Platform: model pricing](https://platform.kimi.ai/docs/pricing/chat)
+- [Moonshot AI on Hugging Face](https://huggingface.co/moonshotai)
