@@ -113,7 +113,19 @@ For detection logic, full tool mapping table, and Playwright prerequisites, read
 3. If posting from pipeline, save the screenshot to `logs/pipeline/screenshots/` with timestamp filename
 4. Report success or failure to the caller
 
-### Step 8: Cleanup
+### Step 8: Get the Post Link
+
+Only after Step 7 confirms the post went out. This step is read-only.
+
+1. If the "Post successful" toast is still showing, read the link behind its **View post** action.
+2. Otherwise open `https://www.linkedin.com/in/me/recent-activity/all/`, find the post whose text
+   matches what was just posted, and use **Copy link to post** in its menu or read its link.
+3. Keep only a `https://www.linkedin.com/feed/update/urn:li:...` or
+   `https://www.linkedin.com/posts/...` link and drop anything after `?`.
+4. If no matching link is found, return `post_url: null` and still report success.
+   **Never post again to get a link**, and never return a link to a different post.
+
+### Step 9: Cleanup
 
 1. Close the tab or navigate away
 
@@ -151,5 +163,6 @@ When generating content for LinkedIn (used by `/pipeline-run`):
 Returns a status object to the caller:
 - `success`: boolean
 - `post_text`: the posted text
+- `post_url`: link to the live post, or null if it could not be found
 - `screenshot_path`: path to verification screenshot (if saved)
 - `error`: error message (if failed)

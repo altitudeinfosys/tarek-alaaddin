@@ -103,7 +103,18 @@ For detection logic, full tool mapping table, and Playwright prerequisites, read
 3. If posting from pipeline, save the screenshot to `logs/pipeline/screenshots/` with timestamp filename
 4. Report success or failure to the caller
 
-### Step 7: Cleanup
+### Step 7: Get the Post Link
+
+Only after Step 6 confirms the post went out. This step is read-only.
+
+1. If the "Your post was sent" toast is still showing, read the link behind its **View** action.
+2. Otherwise open the signed-in account's own profile, find the post whose text matches what was
+   just posted, and read the link on its timestamp. Skip a pinned post.
+3. Keep only `https://x.com/<handle>/status/<id>` and drop anything after `?`.
+4. If no matching link is found, return `post_url: null` and still report success.
+   **Never post again to get a link**, and never return a link to a different post.
+
+### Step 8: Cleanup
 
 1. Close the tab or navigate to `about:blank`
 
@@ -129,5 +140,6 @@ For detection logic, full tool mapping table, and Playwright prerequisites, read
 Returns a status object to the caller:
 - `success`: boolean
 - `tweet_text`: the posted text
+- `post_url`: link to the live post, or null if it could not be found
 - `screenshot_path`: path to verification screenshot (if saved)
 - `error`: error message (if failed)
