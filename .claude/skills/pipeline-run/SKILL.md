@@ -1,6 +1,6 @@
 ---
 name: pipeline-run
-description: "Fully autonomous content pipeline - imports tagged ideas from ExpandNote into the Notion content queue, generates a blog post from the next queued topic, creates social media copy, posts to X and LinkedIn, and updates the queue status. Runs unattended as a scheduled task."
+description: "Fully autonomous content pipeline - imports tagged ideas from ExpandNote into the Notion content queue, generates a blog post from the next queued topic, creates social media copy, posts to X and LinkedIn, updates the queue status, and sends a push with the links. Runs unattended as a scheduled task."
 user-invocable: true
 arguments: "optional: topic override to bypass queue, or dry-run for local fixture tests only"
 ---
@@ -390,7 +390,8 @@ to either platform until the approved article is confirmed live.
 1. Update Notion status to `posting-x`
 2. Follow `/post-to-x` skill logic — use browser backend detected in Phase 0
 3. Pass the X Text from Phase 4 directly — do NOT ask for input
-4. If successful: update status to `posted-x`
+4. If successful: update status to `posted-x` and keep the returned `post_url` as `X_LINK`
+   (`posted` if it is null). If X was skipped or failed, `X_LINK` is `skipped`.
 5. If failed (login issue, browser error, etc.): log the error, update Notes with the failure reason, and **continue to Phase 6** — do NOT stop the pipeline
 
 ### Phase 6: Post to LinkedIn
@@ -403,7 +404,8 @@ to either platform until the approved article is confirmed live.
 1. Update Notion status to `posting-linkedin`
 2. Follow `/post-to-linkedin` skill logic — use browser backend detected in Phase 0
 3. Pass the LinkedIn Text from Phase 4 directly — do NOT ask for input
-4. If successful: update status to `posted-linkedin`
+4. If successful: update status to `posted-linkedin` and keep the returned `post_url` as
+   `LINKEDIN_LINK` (`posted` if it is null). If LinkedIn was skipped or failed, it is `skipped`.
 5. If failed (login issue, browser error, etc.): log the error, update Notes with the failure reason, and **continue to Phase 7** — do NOT stop the pipeline
 
 ### Phase 7: Finalize
@@ -420,11 +422,28 @@ to either platform until the approved article is confirmed live.
    echo "[$(date +%H:%M:%S)] === PIPELINE COMPLETE ===" >> "$PIPELINE_LOG"
    echo "Topic: $TOPIC" >> "$PIPELINE_LOG"
    echo "Blog URL: https://www.tarekalaaddin.com/blog/$SLUG" >> "$PIPELINE_LOG"
-   echo "X Post: [success/failed/skipped]" >> "$PIPELINE_LOG"
-   echo "LinkedIn Post: [success/failed/skipped]" >> "$PIPELINE_LOG"
+   echo "X Post: [success/failed/skipped] $X_LINK" >> "$PIPELINE_LOG"
+   echo "LinkedIn Post: [success/failed/skipped] $LINKEDIN_LINK" >> "$PIPELINE_LOG"
    ```
 3. Close all pipeline-opened browser tabs
 4. Return to main branch: `git checkout main`
+
+### Phase 8: Notify Tarek
+
+The last step of every run whose article passed the Phase 4 live check, even if a social post
+was skipped. It sends one push to Tarek's phones with the article, X and LinkedIn links.
+
+```bash
+python3 scripts/pipeline-notify.py --title "$POST_TITLE" \
+  --blog "https://www.tarekalaaddin.com/blog/$SLUG" --x "$X_LINK" --linkedin "$LINKEDIN_LINK"
+```
+
+- Use each platform's real post link. Use `posted` when it went out but the link was not found,
+  and `skipped` when it was not posted. Never guess a link.
+- Run it once and log the result. If it fails, do not retry and do not change the Notion status:
+  the article is already live.
+- Skip this phase when nothing was published, and in the AckPush pilot, whose `finish` command
+  already sends its own notification.
 
 ## Safety Checks
 
@@ -446,6 +465,8 @@ All failure actions are designed to self-resolve without user intervention:
 | Neon source check failed, missing, unresolved, private, or stale | Phase 2.5 | Hold or allow the runner one scoped repair and a fresh pass; do not retry externally |
 | Cover image generation unavailable, timed out, invalid, or slug asset exists | Phase 2.5 | Log sanitized status only, fall back cleanly (no hero cover; dynamic OG card), continue text publication |
 | Exact approved article not live | Phases 4–6 | Hold social publishing; record safe failure and stop |
+| Post link not found after posting | Phases 5–6 | Send `posted` in Phase 8; never post again to get a link |
+| Completion push fails | Phase 8 | Log it, no retry; the run is still a success |
 | Browser backend unavailable | Phase 0 | Skip social posting phases (5-6), mark `generated` |
 
 ## Error Recovery
