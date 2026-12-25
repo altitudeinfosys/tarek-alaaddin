@@ -3,8 +3,10 @@ import importlib.util
 import io
 import json
 import os
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
@@ -65,7 +67,7 @@ class Sending(unittest.TestCase):
         missing = Path(tempfile.gettempdir()) / "no-such-ackpush-token"
         with patch.dict(os.environ, env or {}, clear=True), \
              patch.object(notify, "TOKEN_FILE", token_file or missing), \
-             patch.object(notify, "urlopen", side_effect=opened) as call, \
+             patch.object(notify.OPENER, "open", side_effect=opened) as call, \
              patch("sys.stdout", new_callable=io.StringIO) as out, \
              patch("sys.stderr", new_callable=io.StringIO) as err:
             code = notify.main(argv)
@@ -99,6 +101,48 @@ class Sending(unittest.TestCase):
         code, call, _ = self.run_main([])
         self.assertEqual(code, 1)
         call.assert_not_called()
+
+    def test_malformed_token_is_never_sent_or_printed(self):
+        code, call, text = self.run_main([], {"ACKPUSH_API_TOKEN": "secret\nsecond"})
+        self.assertEqual(code, 1)
+        call.assert_not_called()
+        self.assertNotIn("secret", text)
+
+    def test_library_error_text_is_not_printed(self):
+        code, _, text = self.run_main([ValueError("Bearer secret")], {"ACKPUSH_API_TOKEN": "secret"})
+        self.assertEqual(code, 1)
+        self.assertNotIn("secret", text)
+
+    def test_redirect_is_refused(self):
+        seen = []
+
+        class Redirect(BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append(self.path)
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.end_headers()
+
+            def do_GET(self):
+                seen.append(self.path)
+                self.send_response(201)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Redirect)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with patch.dict(os.environ, {"ACKPUSH_API_TOKEN": "secret"}, clear=True), \
+                 patch.object(notify, "API", f"http://127.0.0.1:{server.server_port}/v1"), \
+                 patch("sys.stderr", new_callable=io.StringIO):
+                code = notify.main(["--title", "T", "--blog", BLOG, "--x", X, "--linkedin", LINKEDIN])
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(code, 1)
+        self.assertEqual(seen, ["/v1"])
 
     def test_failures_are_reported_without_a_retry_or_the_token(self):
         for error in (URLError("secret"), TimeoutError(),
