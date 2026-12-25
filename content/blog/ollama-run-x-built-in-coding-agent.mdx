@@ -1,0 +1,149 @@
+---
+title: "Ollama Now Has Its Own Coding Agent. Here's What -x Lets It Do"
+description: "Ollama v0.40.26 includes an experimental, opt-in coding agent behind `ollama run -x`. How safe and how local it is depends on the permission mode, the reviewer, and whether anything goes to Ollama Cloud."
+date: "2026-12-25"
+category: "ai-tools"
+tags: ["ollama", "coding-agents", "local-ai", "permissions", "open-source"]
+image: "/images/blog/ollama-run-x-built-in-coding-agent.webp"
+imageAlt: "Editorial cover illustration for Ollama Now Has Its Own Coding Agent. Here's What -x Lets It Do"
+published: true
+featured: false
+---
+
+Ollama v0.40.26 includes an experimental, opt-in coding agent. Run `ollama run -x` in a project folder, and the program that runs your local model can also read files, edit them, and run commands there.
+
+The [pull request](https://github.com/ollama/ollama/pull/20443) that added it gives its own example: ask it to fix a failing test. The model can read the relevant files, make changes, run the tests, and iterate on the results.
+
+If you already pair Ollama with a separate coding agent, that loop is familiar. What is new is where it lives, and that how safe and how local it is depends on settings you should understand first: the permission mode, the reviewer, and whether anything goes to Ollama Cloud.
+
+This is an overview drawn from public code and documentation, checked on December 25, 2026. It is not a hands-on review; nobody tested the agent for this article.
+
+## What shipped, and how quietly
+
+The code was merged on December 22, 2026. The pull request calls it "an experimental native agent," and the flag's help text says "Use experimental chat."
+
+It is in the [v0.40.26 tag](https://github.com/ollama/ollama/tree/v0.40.26/agent). [That release](https://github.com/ollama/ollama/releases/tag/v0.40.26) is a normal release, not a pre-release. GitHub lists its publication as December 24, 2026 UTC, and it is the latest release as of December 25.
+
+The published release notes do not mention the agent. So it is present in a regular release, labeled experimental, and not presented in the release notes as a finished feature.
+
+## What `-x` changes
+
+Without the flag, nothing changes: `ollama run MODEL` keeps the existing chat interface.
+
+With it, according to the pull request:
+
+- `ollama run -x` picks a model, and `ollama run -x gemma4` starts with a specific one.
+- `/model` switches models mid-conversation.
+- It works with local and cloud models that support tool calling. Models without tool support still work for regular chat.
+- The tools are read, edit, write, and shell, along with web search and fetch when signed in.
+
+Headless use behaves differently. For a single prompt or piped input, `-x` alone leaves tools off. You enable them by choosing a permission mode:
+
+```bash
+ollama run -x gemma4 --auto "fix the failing tests"
+```
+
+## Three permission modes, and the default is Auto
+
+There are three modes: Ask, Auto, and Full. Shift+Tab cycles through them. In interactive chat the default is Auto, per [`cmd/task_session.go`](https://github.com/ollama/ollama/blob/v0.40.26/cmd/task_session.go).
+
+Outside Full mode, the shell, edit, write, and web tools require approval. Reads inside the working directory generally don't, unless the path is sensitive or can't be resolved ([`agent/tools/file.go`](https://github.com/ollama/ollama/blob/v0.40.26/agent/tools/file.go)).
+
+Full mode removes that approval step. The pull request describes the `--yolo` flag this way: it "allows all tools without approval. Only use it in a trusted environment."
+
+Ask and Full are easy to reason about. Auto is the default, and what it does depends on who is doing the approving.
+
+## In Auto, a reviewer model decides
+
+In Auto, a reviewer model decides on the actions that need approval. Which model that is depends on what you are running ([`agent/model.go`](https://github.com/ollama/ollama/blob/v0.40.26/agent/model.go)):
+
+- **Local model:** the default reviewer is that same local model, and only when it has at least 128K of allocated context (128 × 1024 tokens).
+- **Cloud model:** the default reviewer is DeepSeek V4.1 Flash on Ollama Cloud.
+- **Your choice:** `/reviewer` or `--review-model` picks another.
+
+So Auto does not necessarily mean a second model checks the first. For a local model, the default is the model reviewing its own proposed actions.
+
+A reviewer's denial is not always final. In an interactive session, a denied action is passed to you to decide, unless the reviewer rated it critical risk; those are denied ([`agent/auto_review.go`](https://github.com/ollama/ollama/blob/v0.40.26/agent/auto_review.go)).
+
+### Many local setups may have no default reviewer
+
+With a local model below 128K and no reviewer chosen, there is no default reviewer. Then:
+
+- **Interactive:** Auto falls back to asking you, with the status "Auto resumes when a reviewer is available" ([`cmd/task_registry.go`](https://github.com/ollama/ollama/blob/v0.40.26/cmd/task_registry.go)).
+- **Headless:** actions needing approval are denied.
+
+Ollama's [context length documentation](https://docs.ollama.com/context-length) lists these defaults:
+
+| VRAM | Default context |
+| --- | --- |
+| Under 24 GiB | 4k |
+| 24–48 GiB | 32k |
+| 48 GiB or more | 256k |
+
+The same page says agents and coding tools "should be set to at least 64000 tokens."
+
+This next point is an inference from those numbers, not something Ollama states. At the 4k and 32k defaults, and even at the suggested 64000, a local model is below the 128K needed to review its own actions. Many setups will be asked to approve actions by hand unless context is raised or another reviewer is chosen.
+
+Raising context has a cost: larger context needs more memory. `ollama ps` shows what is currently allocated.
+
+## The safety limits and what they don't cover
+
+Two built-in limits are worth noting.
+
+The shell tool has a blocklist that refuses some commands, including certain broad recursive deletes and credential file reads. The comment in [`agent/tools/bash.go`](https://github.com/ollama/ollama/blob/v0.40.26/agent/tools/bash.go) is direct about its role: "This blocklist catches common dangerous commands. Tool approval remains the permission boundary."
+
+The file read, edit, and write tools are limited to the working directory. Reads can also open the session's command output logs.
+
+That limit is on the file tools, not on what an approved shell command can do. The agent code shows no sandbox around shell commands.
+
+So the approval step is the boundary. Whoever approves a shell command, whether you, a reviewer model, or nobody in Full mode, is the control that matters.
+
+## Local model does not mean nothing leaves the machine
+
+Ollama's own notices in [`cmd/task_session.go`](https://github.com/ollama/ollama/blob/v0.40.26/cmd/task_session.go) describe three separate paths to Ollama Cloud:
+
+- "Cloud chat sends the conversation, attachments and tool results to Ollama Cloud."
+- "Cloud review sends your request and proposed actions, including tool arguments, to Ollama Cloud."
+- "Web tools send queries and URLs to Ollama Cloud when used."
+
+Running a local model alone does not turn off the other two. A local model with a cloud reviewer still sends proposed actions out. A local model with web tools still sends queries and URLs when those tools are used.
+
+With a local model, a local reviewer (or none), and web tools off, the notice reads: "Cloud chat, cloud review and web tools are off."
+
+Ollama also [documents](https://docs.ollama.com/faq) a way to disable its cloud features: set `OLLAMA_NO_CLOUD=1`, or `disable_ollama_cloud` in `~/.ollama/server.json`, then restart. You lose cloud models and web search.
+
+## How this differs from `ollama launch`
+
+Per the [CLI documentation](https://docs.ollama.com/cli), `ollama launch` configures and launches external applications to use Ollama models, for example `ollama launch claude`. The external application is a separate program; Ollama supplies the model.
+
+`ollama run -x` is Ollama's own agent in the CLI, with no separate agent to install.
+
+## Back to the failing test
+
+Here is the pull request's example again, as an illustrative walk-through of what the code describes. It is not a record of a real run.
+
+You start `ollama run -x` in a project with a local model and ask it to fix a failing test. Reading the relevant files inside the project generally needs no approval. Outside Full mode, editing a file and running the test suite both do.
+
+Who handles that approval—if anyone—depends on your setup:
+
+- **Ask:** you do.
+- **Auto, with 128K or more allocated:** the same local model decides, by default.
+- **Auto, below 128K, no reviewer chosen:** you do, until a reviewer is available.
+- **Full:** no approval is required.
+
+Three things are therefore worth knowing before the first prompt:
+
+1. Which permission mode you are in.
+2. Who the reviewer is, which for a local model starts with what `ollama ps` reports for allocated context.
+3. What the cloud notice says.
+
+The feature is experimental and opt-in. Those settings decide what opting in means for your project.
+
+---
+
+You can [subscribe here](/subscribe).
+
+Related reading:
+
+- [/blog/beam-open-model-ships-with-agent-harness](/blog/beam-open-model-ships-with-agent-harness)
+- [/blog/qwen-4-vs-muse-glimmer-which-local-model-fits-your-job](/blog/qwen-4-vs-muse-glimmer-which-local-model-fits-your-job)
