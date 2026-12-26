@@ -1,0 +1,92 @@
+---
+title: "OpenAI's GPT-Ada Builds 3D Animations as Editable Code"
+description: "OpenAI's GPT-Ada builds animated scenes as code and 3D models rather than only finished clips. That lets artists treat a change to lighting, weather, camera or a character as a revision of the same scene, not a new roll of the dice."
+date: "2026-12-26"
+category: "ai-tools"
+tags: ["gpt-ada", "openai", "3d-animation", "ai-video", "creative-tools"]
+image: "/images/blog/gpt-ada-3d-animations-editable-code.webp"
+imageAlt: "Editorial cover illustration for OpenAI's GPT-Ada Builds 3D Animations as Editable Code"
+published: true
+featured: false
+slug: gpt-ada-3d-animations-editable-code
+---
+
+"Light the valley at sunset."
+
+That is one of the edit prompts OpenAI shows for a dinosaur sequence called "The Carry". Others follow: "Bring in a rainstorm." "Zoom in on the eye." "Give the dinosaur three horns." "Make the dinosaur mechanical."
+
+Each prompt asks for a change in the same scene. In OpenAI's preview, the valley, the dinosaur and the shot are worked on again, not replaced.
+
+That is the idea worth understanding about GPT-Ada, the model behind the sequence. It builds a scene as code and a 3D model, so an edit becomes a revision, not a reroll.
+
+This post is an overview of what OpenAI has published, read on December 26, 2026. It is not a hands-on test or an independent review.
+
+## One scene, many versions
+
+OpenAI describes the sequence in its [animation preview](https://openai.com/index/animating-worlds/): "In one animation, we asked GPT-Ada to imagine the world from a dinosaur's point of view. From there, we explored changes to the lighting, weather, camera angles, and even the dinosaur's appearance."
+
+In the caption, "Salt approaches Bell as the landscape changes. Salt becomes a Triceratops, grows a single curved horn and finally appears as a machine."
+
+The prompts are short because they only name the change. "Fill the valley with trees." "Sweep red dust across the dunes." "Paint the markings blue."
+
+OpenAI adds that artists "can keep refining the same scene through conversation or take over and edit it by hand."
+
+## Why a scene beats a clip
+
+The comparison in this section is this post's framing for general readers, not one OpenAI makes on its animation page.
+
+A finished video clip is pixels. Nothing in the file knows that one patch of colour is a dinosaur and another is the sky. So with a tool that outputs only a clip, asking for a different sky usually means generating the shot again, and the new version may differ in ways nobody asked for.
+
+A 3D scene is a description of the shot, not the shot itself. The character is one object. The light is a setting. The camera is a path through space. Change the setting and render again, and the character is still the same object.
+
+OpenAI describes GPT-Ada as working this way. It is "a model that can write code and use professional 3D tools to create the characters, environments, and camera movements that make up an animated film."
+
+The consequence, in OpenAI's words: "Because artists can edit each of these elements independently, they can revisit their creative decisions throughout production, experiment with different directions, and preserve the details of a scene they want to keep."
+
+## What is under the hood
+
+The code is on display. OpenAI shows source file excerpts for its animation studies, with names such as `costume.py`, `shot.py` and `camera.py`. Readers can also compare a finished render with the mesh, the underlying 3D shape beneath it.
+
+Code also handles the physics. OpenAI says its models "can use code to simulate these interactions", meaning how objects move, how light meets materials, and how a change in one part of a scene affects what is around it.
+
+For one study, OpenAI gives the example direction: "Carry a red scarf from a market stall to a mountain goat's horns." According to OpenAI, "GPT-Ada choreographed the forces acting on the scarf, and the physics simulation worked out how the fabric would respond throughout its journey. Even the moment it catches on the goat's horns happens within that same continuous simulation."
+
+In OpenAI's account, the model did not draw fabric frame by frame. It set up forces, and a simulation worked out the motion.
+
+The scale can be large. For a study of a space station falling through Jupiter's clouds, OpenAI says GPT-Ada "calculated more than 12 million simulated light paths to render how the lightning illuminated the clouds." That figure is OpenAI's description of its own demo, not an independent measurement.
+
+## Sound, and a second life as a game
+
+OpenAI says the same reasoning about a scene "extends to sound, helping match sound effects to the action on screen, down to the timing and physics of each movement." Artists can try sounds with prompts, "then fine-tune individual details by hand."
+
+A scene that exists as a 3D world can also be used again. OpenAI writes that "the same underlying 3D world can be adapted for other creative projects."
+
+Its example is the upcoming animated film CRITTERZ. Working with Native Foreign and Amersia, OpenAI [turned the film's world into a playable game](https://openai.com/index/next-generation-game-development/): "Using footage and concept art from the production, GPT-Ada recreated the film's characters and environments and animated them in new situations." That page says a small team at OpenAI built the game prototype in about two weeks, working with the filmmakers.
+
+On the same page, OpenAI quotes Felix Thé of Unity on its latest models: "By representing 3D scenes as intermediate code, they make it easy to iterate on quality and consistency while shaping a world to your exact vision."
+
+## What the pages do not show
+
+The examples above are OpenAI demonstrating and describing its own work. It publishes no independent test of how cleanly edits hold up.
+
+So the demos do not establish that every edit leaves everything else untouched, or that edits are quick or cheap. They show scenes built to be edited piece by piece.
+
+OpenAI does not present this as animation without animators. It says the film that opens its preview "was created by humans using one of our Voyager models." It also writes that "animators have helped shape this research from the beginning, showing us where our models are useful and where they fall short." The page does not list those shortcomings.
+
+## Who can use it today
+
+Not the general public.
+
+GPT-Ada is the first model available through [OpenAI Voyager](https://openai.com/index/voyager/), a program OpenAI says it is starting with a small group of companies and research organizations. OpenAI says it will grant access "to partners on specific use cases based on the problems they want to solve."
+
+Customers in the program "will be able to use it in Codex, through the OpenAI API, and through partner platforms." OpenAI also says it plans "to bring many of these capabilities to our broadly available models", but the pages read for this post give no date.
+
+There is a [form to register interest in Voyager](https://openai.com/form/voyager/). The CRITTERZ game is a downloadable research preview for Mac and Windows, but downloading the game is not access to the model.
+
+## The question to keep
+
+Most readers cannot try GPT-Ada, and OpenAI's pages include no independent test of its editability. What its demos offer in the meantime is a useful test for any AI animation tool.
+
+Don't only ask how good the first result looks. Ask what happens on the second request: can I change one thing and keep the rest?
+
+[Subscribe to the newsletter](/subscribe)
