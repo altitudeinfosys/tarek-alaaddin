@@ -1,0 +1,116 @@
+---
+title: "How the Creator of Claude Code Works With It Now"
+description: "Boris Cherny has moved from juggling terminal tabs to handing big tasks to Projects in the cloud. The habit he says still holds: give the agent a way to check its own work."
+date: "2026-12-25"
+category: "ai-tools"
+tags: ["claude-code", "coding-agents", "ai-workflow", "verification", "developer-tools"]
+image: "/images/blog/how-claude-code-creator-works-now.webp"
+imageAlt: "Editorial cover illustration for How the Creator of Claude Code Works With It Now"
+published: true
+featured: false
+slug: how-claude-code-creator-works-now
+---
+
+In January 2026, Boris Cherny described his setup like this: "I run 5 Claudes in parallel in my terminal. I number my tabs 1-5, and use system notifications to know when a Claude needs input." He [added](https://x.com/bcherny/status/2007179833990885678) that he ran another 5 to 10 sessions on claude.ai/code alongside them.
+
+In December he posted a new thread that opens: "I created Claude Code in 2024." [Then](https://x.com/bcherny/status/2135821781680509089): "The way I use it now is different than how I used it a year ago."
+
+The tabs are mostly gone. One habit is not, and it is the one worth copying first, whichever coding agent you use: give the agent a way to check its own work.
+
+This is an overview of his public posts and Anthropic's public docs, all read on December 25, 2026. It is not a hands-on review.
+
+## What changed
+
+Almost everything about where the work happens.
+
+"I do 95% of my work in Projects, and 5% in Tag," he [writes](https://x.com/bcherny/status/2135821783450460597). His complaint about many terminal tabs is blunt: "it fragments your attention, and you spend all your time switching between tabs rather than doing the work."
+
+Now, he says, "I work on a few Projects at a time, and I give them big tasks". "Claude then orchestrates subagents to do the work, and bubbles up to me when it needs help."
+
+He does not present this as the correct way to work. "I don't use CLI much anymore, though many colleagues still prefer it. There's no one size fits all approach".
+
+Two more shifts go with it:
+
+- **Cloud.** "I run everything in the cloud," a switch he [says](https://x.com/bcherny/status/2135821785723757018) he made "about six months ago". The exception: "I still use local sessions for local-only tasks (eg. debugging slow wifi, cleaning up my hard drive), but everything else happens in the cloud."
+- **Permissions.** In January he [wrote](https://x.com/bcherny/status/2007179854077407667): "I don't use --dangerously-skip-permissions. Instead, I use /permissions to pre-allow common bash commands that I know are safe in my environment." In December: "I use auto mode for everything". Of auto mode he [says](https://x.com/bcherny/status/2135821787854422273), "It uses a second Claude to decide whether or not a tool call should be allowed."
+
+Each change moves in the same direction. He approves less and watches less, and he reads results where he used to supervise steps.
+
+## What did not change
+
+In January he [called](https://x.com/bcherny/status/2007179861115511237) this "probably the most important thing to get great results out of Claude Code -- give Claude a way to verify its work." He said a feedback loop "will 2-3x the quality of the final result". That figure is his claim, not a measurement.
+
+In December the same idea is [tip 4](https://x.com/bcherny/status/2135821789733499201): "I give Claude a way to check its work". And then: "This might be the one tip that is still as relevant today as it was a year ago."
+
+His reasoning: "Your results will be way better if Claude can verify its work. That way it can spot bugs, test edge cases, and fix visual inconsistencies."
+
+A check, in his examples, means letting the agent run the thing it built:
+
+- the iOS simulator in the Claude Desktop app
+- the Claude Chrome extension clicking around your website
+- a way to start a Docker container with your service running
+
+The January version was broader still: "Verification looks different for each domain. It might be as simple as running a bash command, or running a test suite, or testing the app in a browser or phone simulator."
+
+The best way to set this up, he says, is to create a skill called "verify" with instructions, kept in the relevant `.claude/skills/` folder.
+
+Anthropic's [skills docs](https://code.claude.com/docs/en/skills) describe a matching `/verify`: "Build and run your app to confirm a code change does what it should, without falling back to tests or type checks". When it has to build and drive the app without a recorded recipe, it writes what worked to `.claude/skills/verify/SKILL.md`, so later runs follow the same steps.
+
+That detail is the portable part. The way to check the work gets written down in the repo, where the next run can find it.
+
+## The flaky-tests prompts
+
+[Tip 6](https://x.com/bcherny/status/2135821793848156191) is "I tell Claude what I want, but am not too prescriptive". He gives a pair of prompts.
+
+The one he calls bad:
+
+> audit every unit test in tests/unit/ and run them 5 times to find flaky tests. record results in results.txt. then start a new agent to check each result. then give me the list so I can confirm and tell you which tests to fix.
+
+The one he calls good:
+
+> fix the root causes for all our flakies. use the data from ci to find flakes. be exhaustive. do it weekly.
+
+The first prompt dictates the method: which folder, how many runs, which file, when to spawn another agent. It also makes the human a checkpoint, because nothing gets fixed until someone confirms the list.
+
+The second names the outcome, points at where the evidence lives, and removes the checkpoint.
+
+Here is this article's reading, not Cherny's. The second prompt hands over far more decisions than the first, including the decision that a fix actually worked. That is reasonable when the agent can run the tests and see for itself. Without that, the confirmation step in the first prompt is doing real work, and deleting it just moves the checking to you, later, when there is more to check.
+
+That is why the rest of his setup depends on the self-checking habit. Projects, cloud sessions, and auto mode are all ways of stepping back, and our view is that stepping back makes sense only when the checks are in place.
+
+## What transfers and what doesn't
+
+This section is this article's analysis.
+
+**Likely to transfer to most coding agents:**
+
+- A way to run and test the work, written down in the repo.
+- Stating the goal, not every step.
+- Giving the agent context and written principles. When Claude makes the wrong call, Cherny [asks](https://x.com/bcherny/status/2135821795576156378), "what is the context Claude would have needed to do this better?" He connects GitHub, Datadog, Slack, BigQuery, Google Docs and a few others through MCP. He has also "started experimenting with" putting `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` in his repos, [so the model](https://x.com/bcherny/status/2135821797371326959) "does things our way rather than the way it assumes a product should work."
+- Asking for bigger jobs once checks exist. [His advice](https://x.com/bcherny/status/2135821804933611812) is to "try to ask it for an even bigger version of what you want it to do", with the agent "keeping you in the loop on key architectural decisions so you can guide it."
+
+**Mostly Claude-specific:** Projects, Tag, and auto mode as Anthropic built it.
+
+## Limits worth keeping in view
+
+Cherny created Claude Code and works at Anthropic, so his setup may reflect that access. The posts read here do not say how much usage it consumes.
+
+The docs add their own qualifiers.
+
+**Projects.** The [Projects docs](https://code.claude.com/docs/en/claude-projects) describe "one ongoing conversation where Claude coordinates a stream of related work for you". They are "in public beta on Pro, Max, Ultra, Team, and Enterprise plans." The same page says "A project uses your plan faster than a single session does," and that you reach usage limits sooner, "especially on a Pro plan".
+
+**Tag.** [Claude Tag](https://claude.com/docs/claude-tag/overview), which is Claude in Slack, is available on Team and Enterprise plans, not on individual plans.
+
+**Auto mode.** The [permission-modes docs](https://code.claude.com/docs/en/permission-modes) say "A classifier model reviews actions before they run and blocks the ones it judges risky". They also say: "Auto mode reduces permission prompts but does not guarantee safety. Use it for tasks where you trust the general direction, not as a replacement for review on sensitive operations."
+
+**Review.** [Cherny says](https://x.com/bcherny/status/2135821799330050445), "At Anthropic, most of our code reviews, stewarding ... and PR approvals are done by Claude." He also says Claude's reviews are more thorough than a person's; that is his claim. The [Code Review docs](https://code.claude.com/docs/en/code-review) note that a review by itself doesn't approve or block the pull request, and that it may miss bugs, security vulnerabilities, or other issues.
+
+None of this argues against the workflow. It does suggest an order of operations.
+
+## Where to start
+
+Self-checking is not the only advice in the thread, but in this article's view it is the place to begin. Before copying the delegation, copy what makes delegation safer to try.
+
+Pick the command, test suite, browser session, or container that would show a change works. Write down how to run it, in the repo, where your agent will read it. Then try the shorter prompt.
+
+[Subscribe to the newsletter](/subscribe)
