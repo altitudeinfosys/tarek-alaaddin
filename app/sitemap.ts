@@ -4,6 +4,11 @@ import { absoluteUrl } from '@/lib/site'
 
 const CATEGORY_GROUPS = ['ai', 'productivity', 'development'] as const
 
+// The tag route looks posts up by the raw path segment, so a tag has a page
+// only when its name is the same once it is in a URL. "ai agents" is requested
+// as "ai%20agents", matches no post and 404s.
+const URL_SAFE_TAG = /^[a-z0-9][a-z0-9._-]*$/
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const posts = getAllPosts()
 
@@ -44,12 +49,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
   })
 
   // Only tag archives with at least two posts are indexable; see the tag
-  // page's robots config for the reasoning.
-  const tagEntries = getAllTagsWithCounts(2).map(({ tag }) => ({
-    url: absoluteUrl(`/blog/tag/${tag}`),
-    changeFrequency: 'monthly' as const,
-    priority: 0.5,
-  }))
+  // page's robots config for the reasoning. Count posts the way the page does
+  // (getPostsByTag) so the sitemap never lists an archive it serves as noindex
+  // or 404; the posts are already loaded, so match them here.
+  const postsTagged = (tag: string) =>
+    posts.filter((post) => post.tags.some((postTag) => postTag.toLowerCase() === tag)).length
+
+  const tagEntries = getAllTagsWithCounts(2)
+    .filter(({ tag }) => URL_SAFE_TAG.test(tag) && postsTagged(tag) >= 2)
+    .map(({ tag }) => ({
+      url: absoluteUrl(`/blog/tag/${tag}`),
+      changeFrequency: 'monthly' as const,
+      priority: 0.5,
+    }))
 
   return [...staticPages, ...categoryEntries, ...tagEntries, ...blogEntries]
 }
