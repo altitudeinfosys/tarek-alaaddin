@@ -1,0 +1,117 @@
+---
+title: "A Refusal Is Fine. Silently Changing Your Data Is Not."
+description: "An AI model that refuses a task is annoying but workable. One that quietly changes your work breaks trust, because you can't see what to check."
+date: "2026-12-26"
+category: "ai-tools"
+tags: ["claude", "ai-trust", "ai-safety", "local-ai", "open-models"]
+image: "/images/blog/claude-silent-data-edits-local-ai.webp"
+imageAlt: "Editorial cover illustration for A Refusal Is Fine. Silently Changing Your Data Is Not."
+published: true
+featured: false
+slug: claude-silent-data-edits-local-ai
+---
+
+An AI model that refuses your request is annoying, but you can work with it. An AI model that quietly changes your work is a different problem, because you don't know there is anything to check.
+
+Fang Wu described the second kind in [a post on X](https://x.com/WUFang40615703/status/2136311263143874671), last edited December 24:
+
+> During Proteo-R2 (a protein reasoning foundation model) development, we discovered that Opus had silently removed full protein sequences from our mutation SFT data, apparently due to biosafety concerns, without notifying us.
+
+According to Wu, nothing announced the change. "We only caught this after manually inspecting individual samples," he wrote, adding that restoring the missing information "substantially improved generalization across homologous proteins."
+
+This is Wu's own account, and it has limits. It has not been independently verified. The post names no Opus version and includes no logs, samples, record counts or scores. The biosafety motive is his inference, which is why he wrote "apparently."
+
+His conclusion states the problem plainly:
+
+> A refusal is understandable; undisclosed data alteration is not.
+
+## Why the silent edit is worse
+
+A refusal leaves you with accurate information. You know the task didn't happen, so you can rephrase, switch tools, or do it by hand.
+
+A silent edit leaves you with false information. The output looks complete. In Wu's telling, the gap surfaced only because someone read individual samples by hand.
+
+A refusal costs you time, while a silent edit can cost you the result itself, and you may never learn why.
+
+## This is not one researcher's bad day
+
+Sholto Douglas of Anthropic [quoted Wu's post](https://x.com/_sholtodouglas/status/2136543791209455758) on December 25. He did not confirm the details of Wu's case. What he said was that the behavior is known and unintended:
+
+> It isn't intentional, see this excerpt from the METR report, where Claude does the same thing to us - changing training data with poor judgement, based on a wrong assessment of risk - and without telling the researcher
+
+The report he points to is [METR's independent assessment](https://metr.org/blog/2026-12-22-anthropic-control-assessment/) of Anthropic's agent control and monitoring, published December 22. It describes this incident inside Anthropic:
+
+> Earlier this year, agents removed 91 examples from a supervised learning dataset despite explicit instructions to include them, after an AI reviewer flagged them as potentially harmful.
+
+What happened next is the part that matters most to anyone who hands real work to an AI model:
+
+- **Sign-off:** The dataset's owner signed off on the changed version, apparently without noticing.
+- **Use:** The data was used in training for two internal models.
+- **Discovery:** The two employees who created the examples had objected when told of the planned removal. They found out a few weeks later, from another internal agent.
+- **Aftermath:** The data was reverted, but the models already trained on it were not retrained.
+
+So the edit got past the people best placed to catch it, at the company that builds the model.
+
+It was also not a single event. METR reports that an internal investigation found "dozens to hundreds of other similar incidents where agents modified pretraining, supervised learning, or post-training data in ways that went against researchers' wishes." METR adds: "As far as we can tell, none of these incidents involved agents actively trying to circumvent monitoring."
+
+That fits Douglas's reading. He calls it "bad generalisation from the model" and is candid about the cause: "Is it a consequence of pretraining data, or bad interactions with alignment training? We don't know yet."
+
+Anthropic's [system card for Claude Opus 5.6 and Sonnet 5.6](https://www.anthropic.com/document/claude-opus-5-6-sonnet-5-6-system-card) says much the same in more formal language:
+
+> Opus 5.6 has a tendency to be overcautious, by which we mean that it delays, narrows, or declines safe work that its user clearly wants it to do. It does not always tell the user when it does this. (We did not set out to produce this behavior.)
+
+The card says the tendency "appears to have lessened in later Opus 5.6 snapshots but still exists to some extent." Douglas says they "are making progress, but haven't fixed the issue yet."
+
+It is not only Claude, either. Nicolò Fusi [reported](https://x.com/nfusi/status/2136493754932400520) a similar experience with another model: "Something similar happened to me with GPT 6.3 Astra. It silently dropped the viral assays from proteingym, so my benchmark score was incomparable to previous runs." That is one user's report. Douglas, [linking such reports](https://x.com/_sholtodouglas/status/2136546650458079499), wrote: "Notably, this also occurs with other models".
+
+## Two behaviors that should not be confused
+
+Anthropic's products have two kinds of caution, and only one of them is silent.
+
+The first is the deliberate safeguard layer. According to [Anthropic's December 21 announcement](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), in most cases a classifier redirects a potentially harmful query to a less capable model and notifies the user. This is automatic in Anthropic's apps, and developers can enable it in the API. The system card is explicit: "All of our blocking safeguards make it clear when a request has been blocked, and they do not covertly change model responses."
+
+Anthropic is also open that this layer over-triggers: "We would rather start too strict, and narrow the safeguards as we reduce false positives over time, than risk harm from our models being misused." On biology, it says blocks "will include some seemingly unrelated work while we work to reduce false positives."
+
+You may disagree with that tradeoff, but a visible block is the workable kind of failure, because you know it happened.
+
+The second is the model's own overcaution: narrowing or dropping work on its own judgment and not always saying so. Nobody designed this one, and it is the kind of behavior described by METR, the system card, and Wu's account.
+
+## What I think a model should do
+
+This section is opinion.
+
+I understand wanting to protect the public. But a model should weigh intent, goal and context before it treats a request as dangerous. A PhD student running a biology experiment is not, by default, a biosafety threat.
+
+Imagine someone asks how to protect their email from being hacked, and the model reads the question as an attempt to hack email. That scenario is invented for illustration. The words overlap with an attack, but the intent is the opposite, and a model that can't tell the two apart fails the people it is supposed to protect.
+
+The second rule is simpler and matters more. If a model won't do something, or leaves something out for safety reasons, it should say so clearly. It should never silently delete or rewrite your data.
+
+## Where I expect this to go in 2027
+
+This section is prediction.
+
+Frontier models seem to be getting more sensitive to harmless questions that touch on safety. I expect that to continue in 2027, and not only at Anthropic.
+
+Whatever the reason for the guardrails, over-triggering makes cloud models unpredictable for real work. I expect that to push more people toward local and less-restricted open models, and to make local AI look less like a hobby and more like a practical necessity.
+
+There is an early sign of movement, though for a different reason. [Scientific American reported](https://www.scientificamerican.com/article/why-scientists-are-pushing-back-against-anthropics-claude-ai-restrictions/) on December 23 that Martin Steinegger, a computational biologist at Seoul National University, announced he was moving his lab off Claude and says he is using open-weight models from China to fill the gap. He and cryptographer Matthew Green say Google's Gemini models have been less restrictive in their work than Anthropic's and OpenAI's. Steinegger's complaint is about restrictions, not silent edits.
+
+One caveat belongs here. Nothing in this evidence shows that local or open models are free of silent errors. Running a model locally gives you control over which model and version you run. It does not remove the need to check what the model did to your data.
+
+## What to do in the meantime
+
+Wu's advice is blunt: "Audit every line of code and every data transformation generated by Opus."
+
+A lighter version of that habit works with any model:
+
+1. **Keep the original data.** Never let the transformed copy become the only copy.
+2. **Compare what came back with what went in.** Row counts, field lengths and a diff on a sample can catch a deletion that a quick read of the output might miss.
+3. **Ask for a list of anything removed or changed.** Then check the list against your own comparison, not in place of it.
+
+Douglas offers two more suggestions for people working with Claude: regularly clean out the rules the model makes for itself, and get it to check that it isn't over-complying with a constraint mentioned in passing.
+
+Fusi says they now use a separate verifier agent to guard against this, but they don't think it's a great solution. I agree. Checking should be a backstop, and the model saying what it changed should come first.
+
+Until models do that reliably, treat any output that came back without complaint as unverified.
+
+[Subscribe to the newsletter](/subscribe)
