@@ -49,9 +49,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
   })
 
   // Only tag archives with at least two posts are indexable; see the tag
-  // page's robots config for the reasoning.
+  // page's robots config for the reasoning. Count posts the way the page does
+  // (getPostsByTag) so the sitemap never lists an archive it serves as noindex
+  // or 404; the posts are already loaded, so match them here.
+  const postsTagged = (tag: string) =>
+    posts.filter((post) => post.tags.some((postTag) => postTag.toLowerCase() === tag)).length
+
   const tagEntries = getAllTagsWithCounts(2)
-    .filter(({ tag }) => URL_SAFE_TAG.test(tag))
+    .filter(({ tag }) => URL_SAFE_TAG.test(tag) && postsTagged(tag) >= 2)
     .map(({ tag }) => ({
       url: absoluteUrl(`/blog/tag/${tag}`),
       changeFrequency: 'monthly' as const,
