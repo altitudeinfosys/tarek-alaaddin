@@ -568,8 +568,10 @@
       gap: 2px;
       overflow-x: auto;
       scrollbar-width: none;
-      padding: 5px var(--pad) 5px calc(var(--pad) - 8px);
-      scroll-padding: 0 110px 0 12px;
+      /* No right padding: the pinned Subscribe carries the gutter itself, so
+         links scrolling under it can't show through beside it. */
+      padding: 5px 0 5px calc(var(--pad) - 8px);
+      scroll-padding: 0 calc(110px + var(--pad)) 0 12px;
     }
     .strip ul::-webkit-scrollbar {
       display: none;
@@ -595,6 +597,7 @@
       right: 0;
       margin-left: auto;
       padding-left: 14px;
+      padding-right: var(--pad);
       background: linear-gradient(90deg, rgba(250, 246, 238, 0), var(--paper) 14px);
     }
     .strip li.pin a {
@@ -2399,6 +2402,25 @@
     }
     .welcome h2 {
       font-size: 19px;
+    }
+    /* Keep the field and button on one line here so the panel stays short. */
+    .welcome .subform {
+      flex-direction: row;
+      border-radius: 999px;
+      padding: 5px;
+      margin-top: 10px;
+    }
+    .welcome .subform input[type='email'] {
+      min-height: 44px;
+      padding: 0 12px;
+    }
+    .welcome .subform .btn {
+      width: auto;
+      min-height: 44px;
+      padding: 0 14px;
+    }
+    .w-foot {
+      margin-top: 6px;
     }
   }
 

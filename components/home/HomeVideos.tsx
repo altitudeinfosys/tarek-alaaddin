@@ -2,13 +2,13 @@ import Link from 'next/link'
 import VideoCard from '@/components/videos/VideoCard'
 import SubscribeButtons from '@/components/videos/SubscribeButtons'
 import { CHANNEL_EVENT, CHANNEL_LABEL } from '@/components/videos/ChannelLabel'
-import { FEATURED_VIDEO_IDS, loadVideos } from '@/lib/youtube'
+import { FEATURED_VIDEO_IDS, loadVideosOptional } from '@/lib/youtube'
 import { latestShorts, pickFeatured } from '@/lib/video-select'
 
 // "Start here" and the newest Shorts, read from the same YouTube data as the
 // Videos page. If that data isn't available the section still offers both channels.
 export default async function HomeVideos() {
-  const videos = await loadVideos()
+  const videos = await loadVideosOptional()
   const featured = videos ? pickFeatured(videos.ai.full, FEATURED_VIDEO_IDS) : []
   const shorts = videos ? latestShorts(videos, 6) : []
 

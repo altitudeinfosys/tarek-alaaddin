@@ -48,16 +48,7 @@ export default function BlogPage() {
           </div>
         </section>
       )}
-      <section style={{ margin: 'clamp(40px,5vw,70px) 0' }} aria-labelledby="blog-videos">
-        <div className="sec-head">
-          <div>
-            <p className="eyebrow">Prefer to watch?</p>
-            <h2 className="h2" id="blog-videos">The same topics, on video.</h2>
-          </div>
-          <Link className="link" href="/videos">All videos →</Link>
-        </div>
-        <FeaturedVideos />
-      </section>
+      <FeaturedVideos />
     </BlogClientWrapper>
   )
 }

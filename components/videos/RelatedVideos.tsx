@@ -1,5 +1,5 @@
 import { CHANNEL_LABEL } from './ChannelLabel'
-import { FEATURED_VIDEO_IDS, YOUTUBE_CHANNELS, loadVideos, subscribeUrl } from '@/lib/youtube'
+import { FEATURED_VIDEO_IDS, YOUTUBE_CHANNELS, loadVideosOptional, subscribeUrl } from '@/lib/youtube'
 import { relatedVideos, type RelatedSubject } from '@/lib/video-select'
 
 interface RelatedVideosProps {
@@ -13,7 +13,7 @@ interface RelatedVideosProps {
 // channel data YouTube returns, never from a hand-kept list, and the whole
 // block is left out when that data isn't available.
 export default async function RelatedVideos({ subject, limit = 1, kicker = 'Related video' }: RelatedVideosProps) {
-  const videos = await loadVideos()
+  const videos = await loadVideosOptional()
   if (!videos) return null
   const related = relatedVideos(subject, videos, FEATURED_VIDEO_IDS, limit)
   if (related.length === 0) return null

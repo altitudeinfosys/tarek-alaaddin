@@ -204,25 +204,56 @@ export async function getAllChannelVideos() {
   return { ai, selfDevelopment }
 }
 
+type AllChannelVideos = Awaited<ReturnType<typeof getAllChannelVideos>>
+
+// The last list YouTube returned to this server process. An optional video
+// block falls back to it when a later request fails.
+let lastGood: AllChannelVideos | null = null
+const loggedReasons = new Set<string>()
+
+async function fetchVideos(): Promise<AllChannelVideos> {
+  const videos = await getAllChannelVideos()
+  lastGood = videos
+  return videos
+}
+
+function warnOnce(prefix: string, error: unknown) {
+  // youtubeRequest keeps the API key out of its messages, so this is safe to log.
+  const reason = error instanceof Error ? error.message : String(error)
+  if (loggedReasons.has(prefix + reason)) return
+  loggedReasons.add(prefix + reason)
+  console.warn(`[videos] ${prefix}: ${reason}`)
+}
+
 /**
- * Videos for a statically rendered page.
+ * Videos for the Videos page, where they are the content.
  *
  * At runtime an error must propagate: Next.js then keeps serving the last good
  * page. There's no earlier page during a build, and a YouTube outage shouldn't
  * block a deploy, so a build gets null and the page falls back to channel links.
  */
-let buildFailureLogged = false
-
 export const loadVideos = cache(async () => {
   try {
-    return await getAllChannelVideos()
+    return await fetchVideos()
   } catch (error) {
     if (process.env.NEXT_PHASE !== 'phase-production-build') throw error
-    if (!buildFailureLogged) {
-      buildFailureLogged = true
-      const reason = error instanceof Error ? error.message : String(error)
-      console.warn(`[videos] Building without video data: ${reason}`)
-    }
+    warnOnce('Building without video data', error)
     return null
+  }
+})
+
+/**
+ * Videos for a page where they are an extra: home, the blog, a post, products.
+ *
+ * Never throws. A missing key, an outage or a spent quota must not take down a
+ * page whose own content is fine, so the caller gets the last list this server
+ * saw, or null, and leaves its video block out.
+ */
+export const loadVideosOptional = cache(async () => {
+  try {
+    return await fetchVideos()
+  } catch (error) {
+    warnOnce('Showing pages without fresh video data', error)
+    return lastGood
   }
 })
