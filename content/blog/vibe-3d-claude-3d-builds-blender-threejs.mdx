@@ -1,0 +1,150 @@
+---
+title: "From Vibe Coding to Vibe 3D: Claude 3D Builds vs. Blender and Three.js"
+description: "Claude 3D Builds turns a description into an object you can print or build. For an animated video, the route still runs through code that Blender or Three.js renders. Here is which tool does which job."
+date: "2026-12-27"
+category: "ai-tools"
+tags: ["claude-3d-builds", "blender", "threejs", "3d-animation", "vibe-coding"]
+image: "/images/blog/vibe-3d-claude-3d-builds-blender-threejs.webp"
+imageAlt: "Editorial cover illustration for From Vibe Coding to Vibe 3D: Claude 3D Builds vs. Blender and Three.js"
+published: true
+featured: false
+slug: vibe-3d-claude-3d-builds-blender-threejs
+---
+
+Ask for a winged unicorn toy you can print, and there is now a product for that. Ask for a short animated video of the same unicorn, and the documented path is different: Claude writes code, and Blender or Three.js draws the frames.
+
+So the habit of describing what you want does carry into 3D, but which tool you use depends on what you need at the end: a file to print or build, or a file that plays.
+
+This is an overview of published documentation, read on December 27, 2026. It is not a hands-on test, and it does not measure output quality.
+
+## One idea, two requests
+
+The first request is real. It is one of Anthropic's own sample prompts for Claude 3D Builds:
+
+> "Use 3D Builds to make a winged unicorn that walks and flaps its wings when I push it. Show off the gears, skip the motors, and make sure I can print it on a home 3D printer."
+
+The second request is illustrative, invented here to make the contrast visible: the same unicorn walking across a table, wings flapping, as a short animated video.
+
+Both requests describe the same object and the same motion, but they go to different tools.
+
+## The object: Claude 3D Builds
+
+Anthropic announced Claude 3D Builds on December 21, 2026, as "a new type of artifact for designing 3D objects with Claude." The announcement describes the loop: "Describe what you want to make, like custom storage or toys that move on their own, and Claude builds a 3D model. Refine the model with Claude, then export it to 3D print or build yourself."
+
+It also says you don't need any experience with computer-aided design (CAD) to get started.
+
+According to the announcement, the input can be a description, a photo, a sketch, or a CAD file. The announcement describes three ways to revise a design:
+
+- ask for changes in chat
+- comment directly on the design
+- adjust size and specs
+
+You can also revert to an earlier version.
+
+Motion exists here, but as a way to check the design. The announcement says you can "push a wheeled toy to see how it moves, all in a simulation with realistic physics." A stress test gives an early estimate of where a part might bend or break.
+
+Anthropic qualifies both. The Help Center says "Simulations and stress tests are estimates, and a design that passes can still fail," and the announcement adds: "For anything that holds weight or affects safety, test the parts in real life, too."
+
+The Help Center lists three export formats:
+
+- **STL** opens in most 3D programs and carries the shape only.
+- **3MF** is for 3D printing with colors and print settings.
+- **STEP** is for opening the design in other CAD programs. Meshes such as scans and sculpted figures can't be exported as STEP.
+
+All three describe an object. The pages read do not list a video export.
+
+A few practical details from Anthropic's pages:
+
+- **Availability:** it is in beta on Claude Pro, Max and Ultra plans, on the web, in the desktop app, and on iOS and Android.
+- **Time:** a first design usually takes several minutes, and complex designs take longer.
+- **Usage:** designs count toward plan usage limits, and each one uses more than a typical chat.
+
+## The video, route one: Blender
+
+Blender has a Claude connector, built by the Blender developers. Claude Academy's tutorial describes it this way: "The Blender connector gives Claude access to your open Blender scene through Blender's Python API."
+
+You need:
+
+- Claude Desktop, on any Claude plan including Free
+- Blender 4.2 or later, which is free
+- the connector added in Claude Desktop and an add-on installed in Blender
+- the connection started from inside Blender each time you work
+
+It does not work on claude.ai in the browser, because the connector needs Blender running on the same machine as Claude. The tutorial says it also works with other MCP clients, including Claude Code.
+
+You don't need to know Python. In the tutorial's words, "You describe what you want and Claude writes and runs the Python," and you can ask to see the code first. Changes apply to the open session and are written to disk when you save in Blender.
+
+There is a limit to what the tutorial shows. Its example uses are housekeeping and explanation:
+
+- renaming a messy scene
+- explaining a Geometry Nodes setup
+- finding what uses a material
+- finding heavy objects
+
+It does not include an example of producing an animated video from a prompt.
+
+What can be said is an inference. Blender's Python API quickstart says scripts can "Edit any data the user interface can (Scenes, Meshes, Particles etc.)" and notes that "There are two ways to add keyframes through Python." Because Claude works through that API, animating a scene by description is within what this route can reach. Anthropic does not claim this, and it is not a tested result.
+
+Even then, an animated scene is not a video. The Blender manual says "animations are a series of images, or frames," and recommends a frame sequence: render each frame to an image, then use Blender's Video Sequencer to load the images and render them out as a movie.
+
+The manual gives its own arithmetic: one minute at 24 frames per second is 1,440 frames, and if each frame takes 30 seconds to render, that is 12 hours. This is an arithmetic example, not a typical render time.
+
+## The video, route two: Three.js
+
+Three.js scenes are written in JavaScript, so this route is closest to ordinary vibe coding. You describe a scene, and the output is code.
+
+The Three.js manual states the minimum: "To actually be able to display anything with three.js, we need three things: scene, camera and renderer." The renderer displays the scene in a `<canvas>` element on the web page.
+
+Motion comes from an animation loop, which makes the renderer "draw the scene every time the screen is refreshed (on a typical screen this means 60 times per second)." The manual's first example is a spinning cube.
+
+The animation system goes further than spinning. It can animate bones, morph targets, material properties, visibility and transforms.
+
+The catch is the same as with Blender, in a different place. A scene playing in a browser is not itself a video file. MDN documents `captureStream()` on the canvas element, which returns a stream "containing a real-time video capture of the canvas's contents." Capturing the canvas is a separate step from drawing the scene.
+
+The two routes can also be combined. Per the Three.js manual, an animated model exported from Blender with the glTF exporter can be loaded into a three.js scene with GLTFLoader.
+
+## Which tool does which job
+
+| | Claude 3D Builds | Blender with the Claude connector | Three.js code written by Claude |
+|---|---|---|---|
+| **What you describe** | A physical object, in words or with a photo, sketch or CAD file | What you want done in your open Blender scene. Claude writes and runs the Python | A scene, a camera and motion, expressed as JavaScript |
+| **What comes out** | A 3D model you can export as STL, 3MF or STEP | A changed Blender scene, written to disk when you save in Blender | A scene drawn in a `<canvas>` element on a web page |
+| **How you get a video** | The pages read do not list a video export | Render frames, then assemble them in Blender's Video Sequencer. The tutorial shows no prompt-to-video example | Capture the canvas as a separate step |
+| **What you need** | A Claude Pro, Max or Ultra plan (beta). No CAD experience | Claude Desktop on any plan (or another MCP client such as Claude Code), Blender 4.2 or later on the same machine, and the add-on. No Python knowledge | Three.js, JavaScript and a web page with a `<canvas>` element |
+
+## What about Claude Motion?
+
+Claude Motion is easy to mistake for the missing piece, because it does export video: MP4 or GIF, with MOV for a clear background. It is a separate Anthropic feature on Team and Enterprise plans.
+
+The Help Center describes it this way: "Claude builds it from your prompt as code that animates the text, charts, shapes, and images in it." It "doesn't use a video generation model, so it doesn't create realistic footage or people." The page does not describe 3D scenes.
+
+That makes it a fit for an explainer or an animated chart, not for the 3D unicorn video.
+
+One aside: an earlier post on this site covers [OpenAI's GPT-Ada](https://www.tarekalaaddin.com/blog/gpt-ada-3d-animations-editable-code), which builds animated scenes as code and 3D models, and which OpenAI is offering to a small group of companies and research organizations.
+
+## Where this is going, in my opinion
+
+This part is opinion, not a measured result.
+
+Vibe coding is close to solved, and vibe 3D is the next step. You describe the object, the scene, the motion and the lighting, and the model builds the 3D result.
+
+The documentation above suggests that step is uneven today. For a physical object, it is a shipping product in beta. For an animated video, it is a route with more stages: code, then a renderer, then frames or a capture.
+
+The skill that carries over is the same in every column of that table: describing the result clearly, and then revising it. Before you write the prompt, decide whether you need something to print or build, or something to play, because that decides the tool.
+
+## Sources
+
+All pages were read on December 27, 2026.
+
+- [Claude 3D Builds announcement](https://claude.com/resources/articles/claude-3d-builds), Anthropic, December 21, 2026
+- [Changelog: Design 3D parts in Claude](https://claude.com/changelog/design-3d-parts-in-claude), December 21, 2026
+- [Help Center: Get started with Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds)
+- [Claude Academy: Using the Blender Connector in Claude](https://academy.claude.com/tutorials/using-the-blender-connector-in-claude)
+- [Blender Python API Quickstart](https://docs.blender.org/api/current/info_quickstart.html)
+- [Blender Manual: Rendering Animations](https://docs.blender.org/manual/en/latest/render/output/animation.html)
+- [Three.js manual: Creating a scene](https://threejs.org/manual/pages/creating-a-scene.html)
+- [Three.js manual: Animation System](https://threejs.org/manual/pages/animation-system.html)
+- [MDN: HTMLCanvasElement captureStream()](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/captureStream)
+- [Help Center: Get started with Claude Motion](https://support.claude.com/en/articles/17454997-get-started-with-claude-motion)
+
+[Subscribe to the newsletter](/subscribe)
