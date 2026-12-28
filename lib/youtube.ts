@@ -1,3 +1,6 @@
+import { cache } from 'react'
+import { YOUTUBE_CHANNELS, type YouTubeChannel } from './youtube-channels'
+
 const API_BASE = 'https://www.googleapis.com/youtube/v3'
 const MAX_PAGE_SIZE = 50
 
@@ -7,24 +10,7 @@ const MAX_SHORT_SECONDS = 180
 // Keep in step with `revalidate` in app/videos/page.tsx.
 const CACHE_SECONDS = 21600
 
-export interface YouTubeChannel {
-  id: string
-  name: string
-  url: string
-}
-
-export const YOUTUBE_CHANNELS = {
-  ai: {
-    id: 'UCnLjEpTIrRBcnPbL_7JbtuA',
-    name: 'Tarek Alaaddin',
-    url: 'https://www.youtube.com/@TarekAlaaddin',
-  },
-  selfDevelopment: {
-    id: 'UCcTn9gGucOoiFnAl0-pepbw',
-    name: 'Tarek Alaaddin Unfiltered',
-    url: 'https://www.youtube.com/@TarekAlaaddinUnfiltered',
-  },
-} satisfies Record<string, YouTubeChannel>
+export { YOUTUBE_CHANNELS, subscribeUrl, type YouTubeChannel } from './youtube-channels'
 
 /** Videos pinned at the top of the page. An ID that no longer exists is skipped. */
 export const FEATURED_VIDEO_IDS = ['4PHCyBRFB5U', 'D6wZ7Lms474', 'oEJ9VVgTmg0']
@@ -217,3 +203,57 @@ export async function getAllChannelVideos() {
   ])
   return { ai, selfDevelopment }
 }
+
+type AllChannelVideos = Awaited<ReturnType<typeof getAllChannelVideos>>
+
+// The last list YouTube returned to this server process. An optional video
+// block falls back to it when a later request fails.
+let lastGood: AllChannelVideos | null = null
+const loggedReasons = new Set<string>()
+
+async function fetchVideos(): Promise<AllChannelVideos> {
+  const videos = await getAllChannelVideos()
+  lastGood = videos
+  return videos
+}
+
+function warnOnce(prefix: string, error: unknown) {
+  // youtubeRequest keeps the API key out of its messages, so this is safe to log.
+  const reason = error instanceof Error ? error.message : String(error)
+  if (loggedReasons.has(prefix + reason)) return
+  loggedReasons.add(prefix + reason)
+  console.warn(`[videos] ${prefix}: ${reason}`)
+}
+
+/**
+ * Videos for the Videos page, where they are the content.
+ *
+ * At runtime an error must propagate: Next.js then keeps serving the last good
+ * page. There's no earlier page during a build, and a YouTube outage shouldn't
+ * block a deploy, so a build gets null and the page falls back to channel links.
+ */
+export const loadVideos = cache(async () => {
+  try {
+    return await fetchVideos()
+  } catch (error) {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') throw error
+    warnOnce('Building without video data', error)
+    return null
+  }
+})
+
+/**
+ * Videos for a page where they are an extra: home, the blog, a post, products.
+ *
+ * Never throws. A missing key, an outage or a spent quota must not take down a
+ * page whose own content is fine, so the caller gets the last list this server
+ * saw, or null, and leaves its video block out.
+ */
+export const loadVideosOptional = cache(async () => {
+  try {
+    return await fetchVideos()
+  } catch (error) {
+    warnOnce('Showing pages without fresh video data', error)
+    return lastGood
+  }
+})

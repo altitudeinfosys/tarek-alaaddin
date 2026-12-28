@@ -1,10 +1,17 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { getAllProducts } from '@/data/products'
-import { apps } from '@/data/apps'
 import ProductDetail from '@/components/products/ProductDetail'
 import { absoluteUrl } from '@/lib/site'
 import { BreadcrumbSchema, SoftwareApplicationSchema } from '@/components/JsonLd'
+import { AppCard } from '@/components/home/AppsGrid'
+import PostRow from '@/components/blog/PostRow'
+import RelatedVideos from '@/components/videos/RelatedVideos'
+import { apps, appCountWord } from '@/data/apps'
+import { getAllPosts } from '@/lib/mdx'
+
+// Refresh the related videos every 6 hours. Keep in step with CACHE_SECONDS in lib/youtube.ts.
+export const revalidate = 21600
 
 export const metadata: Metadata = {
   title: 'Products | Tarek Alaaddin',
@@ -26,9 +33,13 @@ export const metadata: Metadata = {
 export default function ProductsPage() {
   const products = getAllProducts()
   const otherApps = apps.filter((app) => !products.some((product) => product.id === app.id))
+  const buildNotes = getAllPosts().filter((post) =>
+    [post.title, ...post.tags].some((text) => /taskitos|expandnote|saycopy/i.test(text))
+  ).slice(0, 4)
+  const count = appCountWord.charAt(0).toUpperCase() + appCountWord.slice(1)
 
   return (
-    <div className="site-width">
+    <>
       <BreadcrumbSchema items={[{ name: 'Products', path: '/products' }]} />
       {products.map((product) => {
         // Prefer the product's own site as the canonical URL; fall back to
@@ -62,47 +73,74 @@ export default function ProductsPage() {
           />
         )
       })}
-      <header className="page-intro">
-        <h1 className="page-title">Apps</h1>
-        <nav aria-label="On this page" className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
+      <div className="wrap page-top">
+        <p className="eyebrow">Products</p>
+        <h1 className="h-page">{count} apps, built and run by one engineer.</h1>
+        <p className="lede">
+          Idea to production, solo — with the AI features people actually use.
+        </p>
+        <nav aria-label="On this page" className="filters" style={{ marginTop: 22 }}>
           {products.map(({ id, name }) => (
-            <a key={id} href={`#${id}`} className="text-link">{name} <span aria-hidden="true">↓</span></a>
+            <a key={id} href={`#${id}`} className="f-btn">{name}</a>
           ))}
-          {otherApps.length > 0 && (
-            <a href="#more" className="text-link">More apps <span aria-hidden="true">↓</span></a>
-          )}
+          {otherApps.length > 0 && <a href="#more" className="f-btn">More apps</a>}
+          <a href="#builds" className="f-btn">Behind the builds</a>
         </nav>
-      </header>
-      {products.map(product => <ProductDetail key={product.id} product={product} />)}
+      </div>
+
+      <div className="wrap">
+        {products.map((product) => <ProductDetail key={product.id} product={product} />)}
+      </div>
 
       {otherApps.length > 0 && (
-        <section id="more" className="scroll-mt-6 border-t border-rule py-10">
-          <h2 className="h-section mb-4">More apps</h2>
-          <ul className="divide-y divide-rule">
-            {otherApps.map(app => (
-              <li key={app.id}>
-                <a href={app.url} target="_blank" rel="noopener noreferrer"
-                  className="group grid gap-2 py-5 md:grid-cols-[11rem_1fr_8rem] md:gap-6">
-                  <span className="font-semibold group-hover:text-accent">
-                    {app.name} <span aria-hidden="true" className="text-accent">↗</span>
-                    <span className="sr-only"> (opens in new tab)</span>
-                  </span>
-                  <span className="text-copy">{app.tagline}</span>
-                  <span className="text-sm text-muted md:text-right">{app.platforms}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+        <section id="more" className="sec tint rule-top" aria-labelledby="more-title">
+          <div className="wrap">
+            <div className="sec-head">
+              <div>
+                <p className="eyebrow">More apps</p>
+                <h2 className="h2" id="more-title">Also shipped.</h2>
+              </div>
+            </div>
+            <div className="a-grid">
+              {otherApps.map((app) => <AppCard key={app.id} app={app} />)}
+            </div>
+          </div>
         </section>
       )}
 
-      <section className="border-t border-rule py-12">
-        <h2 className="h-section">Interested in building something similar?</h2>
-        <p className="mt-3 max-w-2xl text-lg text-copy">
-          I help entrepreneurs and businesses build AI-powered SaaS products from idea to production.
-        </p>
-        <Link href="/contact" className="text-link mt-5">Get in touch <span aria-hidden="true">→</span></Link>
+      <section id="builds" className="sec rule-top" aria-labelledby="builds-title">
+        <div className="wrap">
+          <div className="sec-head">
+            <div>
+              <p className="eyebrow">Behind the builds</p>
+              <h2 className="h2" id="builds-title">See how they get made.</h2>
+            </div>
+            <Link className="link" href="/videos">All videos →</Link>
+          </div>
+          {buildNotes.length > 0 && (
+            <div className="rows">
+              {buildNotes.map((post) => <PostRow key={post.slug} post={post} />)}
+            </div>
+          )}
+          <RelatedVideos
+            subject={{ title: 'Building apps with AI coding agents: Claude Code, Codex, agents', group: 'ai' }}
+            limit={2}
+            kicker="On YouTube"
+          />
+        </div>
       </section>
-    </div>
+
+      <section className="sec-tight ink-band on-dark">
+        <div className="wrap cta-band">
+          <div>
+            <h2 className="h2">Interested in building something similar?</h2>
+            <p className="lede" style={{ marginTop: 10 }}>
+              I help entrepreneurs and businesses build AI-powered SaaS products from idea to production.
+            </p>
+          </div>
+          <Link href="/contact" className="btn btn-hot">Get in touch →</Link>
+        </div>
+      </section>
+    </>
   )
 }

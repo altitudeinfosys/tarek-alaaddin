@@ -19,19 +19,14 @@ export default function InlineNewsletterCTA() {
   if (isSubscriber) return null
 
   return (
-    <aside className="not-prose my-10 rounded-lg border-l-4 border-primary-500 bg-gray-50 dark:bg-gray-900/60 p-5">
-      <p className="text-sm font-semibold text-gray-900 dark:text-white">
-        Enjoying this?
-      </p>
-      <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+    <aside className="not-prose note my-10">
+      <p><b>Enjoying this?</b></p>
+      <p className="mt-1">
         I write about AI engineering and shipping real products. Get each new
         post by email. No fluff.
       </p>
-      <Link
-        href="/subscribe"
-        className="mt-3 inline-flex items-center text-sm font-semibold text-primary-600 dark:text-primary-400 hover:underline"
-      >
-        Subscribe →
+      <Link href="/subscribe" className="link mt-3 inline-block">
+        Subscribe by email →
       </Link>
     </aside>
   )

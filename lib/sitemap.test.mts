@@ -55,6 +55,7 @@ const POSTS: Record<string, FixturePost> = {
 const EXPECTED = [
   '',
   '/blog',
+  '/writing',
   '/videos',
   '/products',
   '/resume',

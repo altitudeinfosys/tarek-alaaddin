@@ -1,14 +1,19 @@
 import type { Metadata } from 'next'
 import localFont from 'next/font/local'
 import './globals.css'
-import { ThemeProvider } from '@/components/ThemeProvider'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
-import NewsletterPopup from '@/components/NewsletterPopup'
-import StickyNewsletterBar from '@/components/StickyNewsletterBar'
+import WelcomePanel from '@/components/WelcomePanel'
 import { Analytics } from '@vercel/analytics/react'
 import { PersonSchema, WebSiteSchema } from '@/components/JsonLd'
 import { SITE_URL, absoluteUrl } from '@/lib/site'
+
+const bricolage = localFont({
+  src: './fonts/bricolage-grotesque.woff2',
+  weight: '200 800',
+  variable: '--font-display',
+  display: 'swap',
+})
 
 const jetbrainsMono = localFont({
   src: './fonts/jetbrains-mono.woff2',
@@ -57,28 +62,18 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <head>
-        {/* Runs before first paint: warm paper is the default unless the visitor chose dark */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "try{if(localStorage.getItem('theme-choice')==='dark')document.documentElement.classList.add('dark')}catch(e){}",
-          }}
-        />
         <PersonSchema />
         <WebSiteSchema />
       </head>
-      <body className={jetbrainsMono.variable}>
-        <ThemeProvider>
-          <div className="flex flex-col min-h-screen">
-            <Header />
-            <main id="main" className="flex-grow">{children}</main>
-            <Footer />
-            <NewsletterPopup />
-            <StickyNewsletterBar />
-          </div>
-        </ThemeProvider>
+      <body className={`${bricolage.variable} ${jetbrainsMono.variable}`}>
+        <div className="flex flex-col min-h-screen">
+          <Header />
+          <main id="main" tabIndex={-1} className="flex-grow outline-none">{children}</main>
+          <Footer />
+          <WelcomePanel />
+        </div>
         <Analytics />
       </body>
     </html>

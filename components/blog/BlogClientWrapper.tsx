@@ -1,20 +1,40 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, type ReactNode } from 'react'
 import { BlogPostMeta } from '@/types/blog'
 import BlogCard from './BlogCard'
+import BlogTabs from './BlogTabs'
 import { categoryGroup } from '@/lib/categories'
 import CategoryFilter from './CategoryFilter'
 import SearchInput from './SearchInput'
+import QuickSignup from '@/components/newsletter/QuickSignup'
 import { useSearch } from '@/hooks/useSearch'
+
+const PAGE_SIZE = 12
 
 interface BlogClientWrapperProps {
   posts: BlogPostMeta[]
+  /** The newest post, rendered on the server so it can show its cover. */
+  lead?: ReactNode
+  /** Sections that follow the list: featured posts, videos. */
+  children?: ReactNode
 }
 
-export default function BlogClientWrapper({ posts }: BlogClientWrapperProps) {
+export default function BlogClientWrapper({ posts, lead, children }: BlogClientWrapperProps) {
   const [selectedCategory, setSelectedCategory] = useState('all')
+  const [shown, setShown] = useState(PAGE_SIZE)
   const { query, setQuery, matchingSlugs, isLoading, loadIndex } = useSearch()
+
+  const counts = useMemo(() => {
+    const result: Record<string, number> = { all: posts.length }
+    for (const post of posts) {
+      const group = categoryGroup(post.category)
+      result[group] = (result[group] ?? 0) + 1
+    }
+    return result
+  }, [posts])
+
+  const filtering = selectedCategory !== 'all' || matchingSlugs !== null
 
   const filteredPosts = useMemo(() => {
     let result = posts
@@ -30,71 +50,78 @@ export default function BlogClientWrapper({ posts }: BlogClientWrapperProps) {
     return result
   }, [posts, selectedCategory, matchingSlugs])
 
+  // Unfiltered, the newest post is the lead above the list, so the list starts at the second.
+  const listed = !filtering && lead ? filteredPosts.slice(1) : filteredPosts
+  const visible = filtering ? listed : listed.slice(0, shown)
+
   return (
-    <div className="bg-paper min-h-screen">
-      <div className="site-width page-intro">
-        {/* Header */}
-        <div className="mb-6">
-          <h1 className="page-title mb-4">
-            Writing
-          </h1>
-          <p className="text-[1.15rem] text-gray-700 dark:text-gray-300 max-w-2xl">
-            Notes on productivity, AI tools, software engineering and building SaaS products.
-          </p>
-          <a
-            href="/feed.xml"
-            className="inline-flex items-center gap-1.5 mt-4 text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors"
-            aria-label="RSS feed"
-          >
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6.18 15.64a2.18 2.18 0 012.18 2.18C8.36 19 7.38 20 6.18 20 5 20 4 19 4 17.82a2.18 2.18 0 012.18-2.18M4 4.44A15.56 15.56 0 0119.56 20h-2.83A12.73 12.73 0 004 7.27V4.44m0 5.66a9.9 9.9 0 019.9 9.9h-2.83A7.07 7.07 0 004 12.93V10.1z" />
-            </svg>
-            RSS
-          </a>
-        </div>
+    <div className="wrap page-top">
+      <p className="eyebrow">Blog</p>
+      <h1 className="h-page">Practical notes on building with AI.</h1>
+      <p className="lede">
+        AI engineering, automation, and productivity — what works and what only demos well.{' '}
+        <a href="/feed.xml" className="link">RSS</a>
+      </p>
 
-        {/* Search */}
-        <div className="mb-3">
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            onFocus={loadIndex}
-            isLoading={isLoading}
-          />
-        </div>
+      <BlogTabs current="latest" postCount={posts.length} />
 
-        {/* Category Filter */}
-        <div className="mb-6">
-          <CategoryFilter
-            currentCategory={selectedCategory}
-            onCategoryChange={setSelectedCategory}
-          />
-        </div>
-
-        {/* Result count */}
-        {query && matchingSlugs !== null && (
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-            {filteredPosts.length} {filteredPosts.length === 1 ? 'result' : 'results'} found
-          </p>
-        )}
-
-        {/* Posts */}
-        {filteredPosts.length === 0 ? (
-          <div className="text-center py-16">
-            <p className="text-gray-500 dark:text-gray-400 text-lg">
-              {query
-                ? `No posts found for "${query}"${selectedCategory !== 'all' ? ` in ${selectedCategory}` : ''}. Try a different search term.`
-                : 'No posts found in this category yet. Check back soon!'}
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-rule border-y border-rule">
-            {filteredPosts.map((post) => (
-              <BlogCard key={post.slug} post={post} />
-            ))}
-          </div>
-        )}
+      <div className="toolbar">
+        <CategoryFilter
+          currentCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+          counts={counts}
+        />
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          onFocus={loadIndex}
+          isLoading={isLoading}
+          placeholder={`Search ${posts.length} posts…`}
+        />
       </div>
+
+      <p className="small mute" role="status" aria-live="polite">
+        {filtering && `${filteredPosts.length} ${filteredPosts.length === 1 ? 'post' : 'posts'} found`}
+      </p>
+
+      {!filtering && lead}
+
+      {!filtering && (
+        <div className="inline-sub">
+          <div>
+            <h2 className="h3">Get each new post by email.</h2>
+            <p style={{ marginTop: 6 }}>One email per post. This is the email newsletter, not YouTube.</p>
+          </div>
+          <QuickSignup
+            source="blog"
+            consent="By subscribing, you agree to receive emails from me. Unsubscribe anytime."
+          />
+        </div>
+      )}
+
+      {visible.length === 0 ? (
+        <p className="note" style={{ margin: '24px 0' }}>
+          {query
+            ? `No posts found for "${query}"${selectedCategory !== 'all' ? ` in ${selectedCategory}` : ''}. Try a different search term.`
+            : 'No posts found in this category yet. Check back soon!'}
+        </p>
+      ) : (
+        <div className="rows" style={{ marginTop: filtering ? 12 : 0 }}>
+          {visible.map((post) => (
+            <BlogCard key={post.slug} post={post} />
+          ))}
+        </div>
+      )}
+
+      {!filtering && listed.length > shown && (
+        <p style={{ textAlign: 'center', marginTop: 34 }}>
+          <button className="btn" type="button" onClick={() => setShown((count) => count + PAGE_SIZE)}>
+            Load more posts
+          </button>
+        </p>
+      )}
+
+      {children}
     </div>
   )
 }

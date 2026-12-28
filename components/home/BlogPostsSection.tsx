@@ -1,33 +1,38 @@
 import Link from 'next/link'
 import { getAllPosts } from '@/lib/mdx'
-import Arrow from './Arrow'
-import s from './Home.module.css'
-
-const dateLabel = new Intl.DateTimeFormat('en-US', {
-  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
-})
+import LeadPost from '@/components/blog/LeadPost'
+import PostRow from '@/components/blog/PostRow'
 
 export default function BlogPostsSection() {
-  const latest = getAllPosts()
+  const [lead, ...rest] = getAllPosts()
     .sort((a, b) => b.date.localeCompare(a.date) || b.slug.localeCompare(a.slug))
-    .slice(0, 3)
+    .slice(0, 7)
+  if (!lead) return null
 
   return (
-    <section id="writing" className={s.collection} aria-labelledby="writing-title">
-      <div className={s.heading}>
-        <h2 id="writing-title">Recent writing</h2>
-        <Link href="/blog">All writing <Arrow /></Link>
+    <section id="writing" className="sec" aria-labelledby="writing-title">
+      <div className="wrap">
+        <div className="sec-head">
+          <div>
+            <p className="eyebrow">Recent writing</p>
+            <h2 className="h2" id="writing-title">Fresh off the keyboard.</h2>
+          </div>
+          <Link className="link" href="/blog">All posts →</Link>
+        </div>
+        <div className="home-write">
+          <LeadPost post={lead} />
+          <div>
+            <div className="rows">
+              {rest.map((post) => (
+                <PostRow key={post.slug} post={post} longDate={false} />
+              ))}
+            </div>
+            <p style={{ marginTop: 18 }}>
+              <Link className="link" href="/writing">Browse the full writing archive →</Link>
+            </p>
+          </div>
+        </div>
       </div>
-      <ul className={s.writing}>
-        {latest.map(post => (
-          <li key={post.slug}>
-            <Link href={`/blog/${post.slug}`}>
-              <span>{post.title}</span>
-              <time dateTime={post.date}>{dateLabel.format(new Date(post.date))}</time>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }

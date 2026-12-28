@@ -68,7 +68,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
   const label = categoryLabel(group)
 
   return (
-    <div className="bg-paper min-h-screen">
+    <div>
       <BreadcrumbSchema
         items={[
           { name: 'Blog', path: '/blog' },
@@ -98,7 +98,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
           </p>
         </div>
 
-        <div className="divide-y divide-rule border-y border-rule">
+        <div className="rows">
           {posts.map((post) => (
             <BlogCard key={post.slug} post={post} />
           ))}

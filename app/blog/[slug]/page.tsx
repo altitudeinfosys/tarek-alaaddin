@@ -19,6 +19,8 @@ import { BlogPostingSchema, BreadcrumbSchema } from '@/components/JsonLd'
 import { absoluteUrl } from '@/lib/site'
 import { categoryGroup } from '@/lib/categories'
 import { resolveCoverAlt, resolveLocalBlogCover } from '@/lib/blog-cover'
+import RelatedVideos from '@/components/videos/RelatedVideos'
+import { TopicTag } from '@/components/blog/PostRow'
 
 const TITLE_SUFFIX = ' | Tarek Alaaddin'
 
@@ -77,6 +79,9 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
   }
 }
 
+// Refresh the related video every 6 hours. Keep in step with CACHE_SECONDS in lib/youtube.ts.
+export const revalidate = 21600
+
 // GFM turns illustrative addresses into clickable links. Keep those examples
 // as article text without creating public email actions.
 function ArticleLink({ href, children, ...props }: React.ComponentPropsWithoutRef<'a'>) {
@@ -114,7 +119,7 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
   const coverUrl = cover ? absoluteUrl(cover.src) : undefined
 
   return (
-    <div className="bg-paper min-h-screen">
+    <div>
       <BlogPostingSchema
         title={post.title}
         description={post.description}
@@ -132,41 +137,35 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
           { name: post.title, path: `/blog/${params.slug}` },
         ]}
       />
-      <article data-editorial-sha256={post.editorialSha256} className="site-width max-w-[46rem] py-12 md:py-16">
+      <article data-editorial-sha256={post.editorialSha256} className="wrap page-top">
+        <div className="art">
         {/* Header */}
-        <header className="mb-8 pb-8 border-b border-gray-300 dark:border-gray-800">
-          <Link
-            href="/blog"
-            className="inline-flex items-center text-sm text-gray-600 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 mb-8"
-          >
-            <svg className="w-3.5 h-3.5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to blog
-          </Link>
+        <header>
+          <nav className="crumbs" aria-label="Breadcrumb">
+            <Link href="/blog">Blog</Link>
+            <span aria-hidden="true">/</span>
+            <Link href={`/blog/category/${group}`}>{categoryLabel(group)}</Link>
+          </nav>
 
-          <div className="flex flex-wrap items-center gap-3 mb-5">
-            <time className="text-sm text-gray-600 dark:text-gray-400">
-              {formattedDate}
-            </time>
-            <Link href={`/blog/category/${group}`} className="text-link text-sm">
-              {categoryLabel(post.category)}
-            </Link>
-          </div>
-
-          <h1 className="page-title mb-4">
+          <h1 className="h-page" style={{ fontSize: 'clamp(30px,4.4vw,54px)' }}>
             {post.title}
           </h1>
 
-          <p className="text-lg leading-relaxed text-gray-700 dark:text-gray-300">
+          <p className="lede" style={{ marginTop: 16 }}>
             {post.description}
           </p>
 
+          <p className="p-meta" style={{ marginTop: 18 }}>
+            <TopicTag category={post.category} />
+            <time dateTime={post.date}>{formattedDate}</time>
+            <span>By Tarek Alaaddin</span>
+          </p>
+
           {post.tags && post.tags.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5 mt-6">
+            <ul className="chips" style={{ marginTop: 16 }}>
               {post.tags.map((tag) => (
                 <li key={tag}>
-                  <Link href={`/blog/tag/${tag.toLowerCase()}`} className="chip hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                  <Link href={`/blog/tag/${tag.toLowerCase()}`} className="chip">
                     #{tag}
                   </Link>
                 </li>
@@ -175,20 +174,20 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
           )}
         </header>
 
-        {cover && (
-          <figure className="mb-10">
-            <div className="overflow-hidden rounded-lg border border-rule bg-paper">
-              <Image
-                src={cover.src}
-                alt={coverAlt}
-                width={cover.width}
-                height={cover.height}
-                priority
-                sizes="(max-width: 768px) 100vw, 736px"
-                className="w-full h-auto"
-              />
-            </div>
+        {cover ? (
+          <figure className="art-cover">
+            <Image
+              src={cover.src}
+              alt={coverAlt}
+              width={cover.width}
+              height={cover.height}
+              priority
+              sizes="(max-width: 768px) 100vw, 760px"
+              className="w-full h-auto"
+            />
           </figure>
+        ) : (
+          <hr className="rule-top" style={{ margin: '26px 0', borderBottom: 0 }} />
         )}
 
         {/* Content */}
@@ -212,36 +211,34 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
         {/* End-of-post signup */}
         <EndOfPostNewsletterCard />
 
+        <RelatedVideos subject={{ title: post.title, tags: post.tags, group }} />
+
         {/* Footer */}
-        <footer className="mt-12 pt-8 border-t border-gray-300 dark:border-gray-800">
+        <footer className="rule-top" style={{ marginTop: 40, paddingTop: 24 }}>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <Link
-              href="/blog"
-              className="text-sm font-semibold text-primary-600 dark:text-primary-400 hover:underline"
-            >
+            <Link href="/blog" className="link">
               ← Back to all posts
             </Link>
-            <Link
-              href="/subscribe"
-              className="btn-flat btn-flat-primary"
-            >
+            <Link href="/subscribe" className="btn btn-hot">
               Subscribe to the newsletter
             </Link>
           </div>
         </footer>
+        </div>
       </article>
 
       {relatedPosts.length > 0 && (
         <section
           aria-labelledby="related-posts-heading"
-          className="border-t border-gray-300 dark:border-gray-800"
+          className="sec tint rule-top"
+          style={{ marginTop: 40 }}
         >
-          <div className="site-width py-12 md:py-16">
-            <div className="eyebrow eyebrow-accent mb-2.5">Keep reading</div>
-            <h2 id="related-posts-heading" className="h-section mb-8">
+          <div className="wrap">
+            <p className="eyebrow">Keep reading</p>
+            <h2 id="related-posts-heading" className="h2" style={{ margin: '12px 0 24px' }}>
               Related posts
             </h2>
-            <div className="divide-y divide-rule border-y border-rule">
+            <div className="rows">
               {relatedPosts.map((related) => (
                 <BlogCard heading="h3" key={related.slug} post={related} />
               ))}

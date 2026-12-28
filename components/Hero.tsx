@@ -1,5 +1,8 @@
 'use client'
 
+import Image from 'next/image'
+import Link from 'next/link'
+
 interface HeroProps {
   onAskAI: () => void
 }
@@ -14,36 +17,47 @@ const PROFILE = {
 
 export default function Hero({ onAskAI }: HeroProps) {
   return (
-    <section className="site-width page-intro">
-      <div className="max-w-6xl mx-auto">
-        <div className="eyebrow inline-flex items-center gap-2">
-          <span className="inline-block h-[7px] w-[7px] rounded-full bg-green-500" />
-          Resume · {PROFILE.status}
+    <section className="wrap" style={{ paddingTop: 'clamp(30px,5vw,60px)' }}>
+      <div className="res-hero">
+        <div style={{ paddingBottom: 'clamp(20px,4vw,46px)' }}>
+          <span className="status-pill">
+            <i aria-hidden="true" />
+            Resume · {PROFILE.status}
+          </span>
+
+          <h1 className="h-page" style={{ marginTop: 18 }}>{PROFILE.name}</h1>
+          <p className="h3" style={{ marginTop: 14 }}>{PROFILE.title}</p>
+          <p className="lede" style={{ marginTop: 12 }}>{PROFILE.tagline}</p>
+
+          <ul className="chips" style={{ marginTop: 18 }}>
+            {PROFILE.skills.map((skill) => (
+              <li key={skill} className="chip">
+                {skill}
+              </li>
+            ))}
+          </ul>
+
+          <div className="btn-row">
+            <a href="#fit-check" className="btn btn-ink">
+              Check job fit
+            </a>
+            <button type="button" onClick={onAskAI} className="btn">
+              Ask AI about me
+            </button>
+            <Link href="/contact" className="btn">
+              Contact
+            </Link>
+          </div>
         </div>
-
-        <h1 className="page-title mt-4">
-          {PROFILE.name}
-        </h1>
-        <p className="mt-3.5 font-display font-semibold tracking-[-0.01em] text-xl sm:text-2xl text-gray-900 dark:text-white">
-          {PROFILE.title}
-        </p>
-        <p className="mt-2.5 text-[1.05rem] text-gray-700 dark:text-gray-300 max-w-2xl">{PROFILE.tagline}</p>
-
-        <ul className="mt-6 flex flex-wrap gap-1.5">
-          {PROFILE.skills.map((skill) => (
-            <li key={skill} className="chip">
-              {skill}
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-8 flex flex-wrap gap-3">
-          <button onClick={onAskAI} className="btn-flat btn-flat-primary">
-            Ask AI about me
-          </button>
-          <a href="#fit-check" className="btn-flat btn-flat-ghost">
-            Check job fit
-          </a>
+        <div className="res-photo">
+          <Image
+            src="/images/tarek-cutout.png"
+            alt="Tarek Alaaddin, smiling, in a grey vest and striped tie"
+            width={1000}
+            height={959}
+            sizes="(max-width: 820px) 340px, 440px"
+            priority
+          />
         </div>
       </div>
     </section>

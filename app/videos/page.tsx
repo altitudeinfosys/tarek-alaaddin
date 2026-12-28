@@ -1,12 +1,18 @@
 import { Metadata } from 'next'
-import EndOfPostNewsletterCard from '@/components/EndOfPostNewsletterCard'
+import Link from 'next/link'
 import JsonLd from '@/components/JsonLd'
+import PostRow from '@/components/blog/PostRow'
+import TwoWays from '@/components/TwoWays'
 import VideoCard from '@/components/videos/VideoCard'
+import { CHANNEL_EVENT, CHANNEL_LABEL } from '@/components/videos/ChannelLabel'
+import { getAllPosts } from '@/lib/mdx'
 import { absoluteUrl } from '@/lib/site'
+import { pickFeatured, type ChannelKey } from '@/lib/video-select'
 import {
   FEATURED_VIDEO_IDS,
   YOUTUBE_CHANNELS,
-  getAllChannelVideos,
+  loadVideos,
+  subscribeUrl,
   type Video,
 } from '@/lib/youtube'
 
@@ -33,19 +39,6 @@ export const metadata: Metadata = {
 // Refresh the list every 6 hours. Keep in step with CACHE_SECONDS in lib/youtube.ts.
 export const revalidate = 21600
 
-async function loadVideos() {
-  try {
-    return await getAllChannelVideos()
-  } catch (error) {
-    // At runtime the error must propagate: Next.js then keeps serving the last good
-    // page. There's no earlier page during a build, and a YouTube outage shouldn't
-    // block a deploy, so the page falls back to links to the channels.
-    if (process.env.NEXT_PHASE !== 'phase-production-build') throw error
-    console.error('[videos] Could not load videos during build:', error)
-    return null
-  }
-}
-
 function videoSchema(video: Video) {
   return {
     '@type': 'VideoObject',
@@ -59,50 +52,50 @@ function videoSchema(video: Video) {
   }
 }
 
-function VideoGrid({ videos, channel }: { videos: Video[]; channel: string }) {
+function VideoGrid({ videos, channel, badge }: { videos: Video[]; channel: ChannelKey; badge?: string }) {
   return (
-    <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="v-grid">
       {videos.map((video) => (
-        <VideoCard key={video.id} video={video} channel={channel} />
+        <VideoCard
+          key={video.id}
+          video={video}
+          channel={CHANNEL_EVENT[channel]}
+          channelLabel={CHANNEL_LABEL[channel]}
+          heading="h4"
+          badge={badge}
+        />
       ))}
     </div>
   )
 }
 
-function ShortsRow({ videos, channel }: { videos: Video[]; channel: string }) {
+function ShortsRow({ videos, channel, label }: { videos: Video[]; channel: ChannelKey; label: string }) {
   return (
-    <ul className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+    <ul className="shorts" tabIndex={0} aria-label={`${label}, scrollable`}>
       {videos.map((video) => (
-        <li key={video.id} className="w-40 shrink-0 snap-start sm:w-44">
-          <VideoCard video={video} channel={channel} />
+        <li key={video.id}>
+          <VideoCard video={video} channel={CHANNEL_EVENT[channel]} heading="h4" />
         </li>
       ))}
     </ul>
   )
 }
 
-interface ChannelHeadingProps {
-  id: string
-  eyebrow: string
-  heading: string
-  body: string
-  url: string
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div style={{ marginTop: 38 }}>
+      <h3 className="h3" style={{ marginBottom: 18 }}>{title}</h3>
+      {children}
+    </div>
+  )
 }
 
-function ChannelHeading({ id, eyebrow, heading, body, url }: ChannelHeadingProps) {
+function Unavailable({ url }: { url: string }) {
   return (
-    <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
-      <div className="max-w-2xl">
-        <div className="eyebrow eyebrow-accent mb-3">{eyebrow}</div>
-        <h2 id={id} className="h-section">
-          {heading}
-        </h2>
-        <p className="mt-3 text-gray-700 dark:text-gray-300">{body}</p>
-      </div>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="text-link">
-        Open on YouTube
-      </a>
-    </div>
+    <p className="note" style={{ marginTop: 24 }}>
+      <b>The video list isn’t available right now.</b> You can watch everything{' '}
+      <a className="link ext" href={url} target="_blank" rel="noopener noreferrer">on YouTube</a>.
+    </p>
   )
 }
 
@@ -110,9 +103,7 @@ export default async function VideosPage() {
   const videos = await loadVideos()
 
   const allAiFull = videos?.ai.full ?? []
-  const featured = FEATURED_VIDEO_IDS.flatMap(
-    (id) => allAiFull.find((video) => video.id === id) ?? []
-  )
+  const featured = pickFeatured(allAiFull, FEATURED_VIDEO_IDS)
   const aiFull = allAiFull.filter((video) => !FEATURED_VIDEO_IDS.includes(video.id))
   const aiShorts = videos?.ai.shorts ?? []
   const selfDevelopmentFull = videos?.selfDevelopment.full ?? []
@@ -124,9 +115,10 @@ export default async function VideosPage() {
     ...selfDevelopmentFull,
     ...selfDevelopmentShorts,
   ]
+  const recentPosts = getAllPosts().slice(0, 5)
 
   return (
-    <div className="bg-paper">
+    <>
       {everyVideo.length > 0 && (
         <JsonLd
           data={{
@@ -141,60 +133,76 @@ export default async function VideosPage() {
         />
       )}
 
-      <section className="site-width page-intro">
-        <div className="eyebrow eyebrow-accent mb-3">Videos</div>
-        <h1 className="page-title mb-4">
-          Watch and learn
-        </h1>
-        <p className="text-[1.15rem] text-gray-700 dark:text-gray-300 max-w-3xl mb-8">
+      <div className="wrap page-top">
+        <p className="eyebrow">Videos</p>
+        <h1 className="h-page">Watch and learn.</h1>
+        <p className="lede">
           Two channels: hands-on AI tools and workflows, plus short talks on habits, money, and
           mindset.
         </p>
-        <div className="flex flex-wrap gap-6">
-          <a href="#ai" className="text-link">
-            AI
-          </a>
-          <a href="#self-development" className="text-link">
-            Self-development
-          </a>
+
+        <div className="chan-cards" style={{ marginTop: 28 }}>
+          <div className="chan chan-ai">
+            <span className="mono" style={{ color: 'var(--hot-d)' }}>Channel 1 · AI</span>
+            <h2 className="h3">{YOUTUBE_CHANNELS.ai.name}</h2>
+            <span className="handle">youtube.com/@TarekAlaaddin</span>
+            <p>How I use AI agents and coding tools in real work, what they cost, and where they go wrong.</p>
+            <a className="btn btn-hot ext" href={subscribeUrl(YOUTUBE_CHANNELS.ai)} target="_blank" rel="noopener noreferrer">
+              <span className="play-ico" aria-hidden="true" />
+              Subscribe on YouTube<span className="sr-only">: {YOUTUBE_CHANNELS.ai.name}</span>
+            </a>
+          </div>
+          <div className="chan chan-un">
+            <span className="mono" style={{ color: 'var(--blue)' }}>Channel 2 · Self-development</span>
+            <h2 className="h3">{YOUTUBE_CHANNELS.selfDevelopment.name}</h2>
+            <span className="handle">youtube.com/@TarekAlaaddinUnfiltered</span>
+            <p>Short, direct talks on habits, money, and mindset.</p>
+            <a className="btn btn-blue ext" href={subscribeUrl(YOUTUBE_CHANNELS.selfDevelopment)} target="_blank" rel="noopener noreferrer">
+              <span className="play-ico" aria-hidden="true" />
+              Subscribe on YouTube<span className="sr-only">: {YOUTUBE_CHANNELS.selfDevelopment.name}</span>
+            </a>
+          </div>
         </div>
-      </section>
+        <p className="small mute" style={{ marginTop: 14 }}>
+          Subscribing on YouTube happens on youtube.com and is separate from the{' '}
+          <Link className="link" href="/subscribe">email newsletter</Link>.
+        </p>
 
-      <section id="ai" aria-labelledby="ai-heading" className="band scroll-mt-16">
-        <div className="max-w-[76rem] mx-auto">
-          <ChannelHeading
-            id="ai-heading"
-            eyebrow="AI"
-            heading="AI tools and workflows"
-            body="How I use AI agents and coding tools in real work, what they cost, and where they go wrong."
-            url={YOUTUBE_CHANNELS.ai.url}
-          />
+        <nav className="filters" aria-label="On this page" style={{ marginTop: 24 }}>
+          <a className="f-btn" href="#ai">AI</a>
+          <a className="f-btn" href="#self-development">Self-development</a>
+          <a className="f-btn" href="#reading">Related writing</a>
+        </nav>
+      </div>
 
-          {!videos && (
-            <p className="text-gray-700 dark:text-gray-300">
-              The video list isn&apos;t available right now. You can watch everything on YouTube.
-            </p>
-          )}
+      <section id="ai" aria-labelledby="ai-heading" className="sec rule-top" style={{ marginTop: 24 }}>
+        <div className="wrap">
+          <div className="sec-head" style={{ marginBottom: 0 }}>
+            <div>
+              <p className="eyebrow">AI</p>
+              <h2 id="ai-heading" className="h2">AI tools and workflows</h2>
+            </div>
+            <a href={YOUTUBE_CHANNELS.ai.url} target="_blank" rel="noopener noreferrer" className="link ext">
+              Open on YouTube
+            </a>
+          </div>
+
+          {!videos && <Unavailable url={YOUTUBE_CHANNELS.ai.url} />}
 
           {featured.length > 0 && (
-            <div className="mb-14">
-              <h3 className="eyebrow mb-5">Start here</h3>
-              <VideoGrid videos={featured} channel="ai" />
-            </div>
+            <Group title="Start here">
+              <VideoGrid videos={featured} channel="ai" badge="Start here" />
+            </Group>
           )}
-
           {aiFull.length > 0 && (
-            <div className="mb-14">
-              <h3 className="eyebrow mb-5">Latest videos</h3>
+            <Group title="Latest videos">
               <VideoGrid videos={aiFull} channel="ai" />
-            </div>
+            </Group>
           )}
-
           {aiShorts.length > 0 && (
-            <div>
-              <h3 className="eyebrow mb-5">Shorts</h3>
-              <ShortsRow videos={aiShorts} channel="ai" />
-            </div>
+            <Group title="Shorts">
+              <ShortsRow videos={aiShorts} channel="ai" label="AI channel Shorts" />
+            </Group>
           )}
         </div>
       </section>
@@ -202,41 +210,56 @@ export default async function VideosPage() {
       <section
         id="self-development"
         aria-labelledby="self-development-heading"
-        className="band scroll-mt-16"
+        className="sec tint rule-top"
       >
-        <div className="max-w-[76rem] mx-auto">
-          <ChannelHeading
-            id="self-development-heading"
-            eyebrow="Self-development"
-            heading="Unfiltered"
-            body="Short, direct talks on habits, money, and mindset."
-            url={YOUTUBE_CHANNELS.selfDevelopment.url}
-          />
+        <div className="wrap">
+          <div className="sec-head" style={{ marginBottom: 0 }}>
+            <div>
+              <p className="eyebrow">Self-development</p>
+              <h2 id="self-development-heading" className="h2">Unfiltered</h2>
+            </div>
+            <a href={YOUTUBE_CHANNELS.selfDevelopment.url} target="_blank" rel="noopener noreferrer" className="link ext">
+              Open on YouTube
+            </a>
+          </div>
 
-          {!videos && (
-            <p className="text-gray-700 dark:text-gray-300">
-              The video list isn&apos;t available right now. You can watch everything on YouTube.
-            </p>
-          )}
+          {!videos && <Unavailable url={YOUTUBE_CHANNELS.selfDevelopment.url} />}
 
           {selfDevelopmentFull.length > 0 && (
-            <div className="mb-14">
-              <VideoGrid videos={selfDevelopmentFull} channel="self-development" />
-            </div>
+            <Group title="Videos">
+              <VideoGrid videos={selfDevelopmentFull} channel="selfDevelopment" />
+            </Group>
           )}
-
           {selfDevelopmentShorts.length > 0 && (
-            <ShortsRow videos={selfDevelopmentShorts} channel="self-development" />
+            <Group title="Shorts">
+              <ShortsRow videos={selfDevelopmentShorts} channel="selfDevelopment" label="Unfiltered Shorts" />
+            </Group>
           )}
         </div>
       </section>
 
-      <section className="site-width pb-16">
-        <EndOfPostNewsletterCard
-          source="videos"
-          heading="Get new posts in your inbox."
-        />
+      {recentPosts.length > 0 && (
+        <section id="reading" aria-labelledby="reading-heading" className="sec rule-top">
+          <div className="wrap">
+            <div className="sec-head">
+              <div>
+                <p className="eyebrow">Read the long version</p>
+                <h2 id="reading-heading" className="h2">Related writing</h2>
+              </div>
+              <Link className="link" href="/blog">All posts →</Link>
+            </div>
+            <div className="rows">
+              {recentPosts.map((post) => <PostRow key={post.slug} post={post} />)}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="sec tint rule-top" aria-label="Two ways to follow">
+        <div className="wrap">
+          <TwoWays source="videos" />
+        </div>
       </section>
-    </div>
+    </>
   )
 }

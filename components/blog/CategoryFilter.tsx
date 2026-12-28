@@ -3,31 +3,35 @@
 interface CategoryFilterProps {
   currentCategory: string
   onCategoryChange: (category: string) => void
+  counts?: Record<string, number>
+  label?: string
 }
 
 const categories = [
-  { id: 'all', name: 'All Posts', icon: '📚' },
-  { id: 'productivity', name: 'Productivity', icon: '✅' },
-  { id: 'ai', name: 'AI', icon: '🤖' },
-  { id: 'development', name: 'Development', icon: '💻' },
+  { id: 'all', name: 'All' },
+  { id: 'ai', name: 'AI' },
+  { id: 'productivity', name: 'Productivity' },
+  { id: 'development', name: 'Development' },
 ]
 
-export default function CategoryFilter({ currentCategory, onCategoryChange }: CategoryFilterProps) {
+export default function CategoryFilter({
+  currentCategory,
+  onCategoryChange,
+  counts,
+  label = 'Filter posts by topic',
+}: CategoryFilterProps) {
   return (
-    <div className="flex flex-wrap gap-x-4 sm:gap-x-6">
+    <div className="filters" role="group" aria-label={label}>
       {categories.map((category) => (
         <button
           key={category.id}
           type="button"
+          className="f-btn"
           onClick={() => onCategoryChange(category.id)}
           aria-pressed={currentCategory === category.id}
-          className={`min-h-11 text-sm font-medium transition-colors ${
-            currentCategory === category.id
-              ? 'text-accent underline underline-offset-[6px]'
-              : 'text-copy hover:text-accent'
-          }`}
         >
           {category.name}
+          {counts && <span>{counts[category.id] ?? 0}</span>}
         </button>
       ))}
     </div>

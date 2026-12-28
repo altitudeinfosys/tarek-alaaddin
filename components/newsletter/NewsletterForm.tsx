@@ -29,8 +29,8 @@ function SignupForm({ aiOnly }: { aiOnly: boolean }) {
     <form onSubmit={submit} method="post" className="space-y-6">
       {/* Email */}
       <div>
-        <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Email Address *
+        <label htmlFor="email" className="block font-bold text-[15px] mb-1.5">
+          Email
         </label>
         <input
           type="email"
@@ -38,23 +38,24 @@ function SignupForm({ aiOnly }: { aiOnly: boolean }) {
           required
           value={formData.email}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-          className="field py-3"
-          placeholder="Your email address"
+          className="field"
+          placeholder="you@example.com"
+          autoComplete="email"
         />
       </div>
 
       {/* First Name */}
       <div>
-        <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          First Name (Optional)
+        <label htmlFor="firstName" className="block font-bold text-[15px] mb-1.5">
+          First name <span className="font-normal text-muted">(optional)</span>
         </label>
         <input
           type="text"
           id="firstName"
           value={formData.firstName}
           onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-          className="field py-3"
-          placeholder="John"
+          className="field"
+          autoComplete="given-name"
         />
       </div>
 
@@ -94,8 +95,8 @@ function SignupForm({ aiOnly }: { aiOnly: boolean }) {
         )}
       </Button>
 
-      <p className="text-xs text-center text-gray-500 dark:text-gray-400">
-        By subscribing, you agree to receive emails from me. You can unsubscribe at any time.
+      <p className="consent">
+        By subscribing, you agree to receive emails from me. You can unsubscribe at any time. This is the email newsletter; YouTube is a separate subscription.
       </p>
     </form>
   )
