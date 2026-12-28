@@ -1,56 +1,118 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { track } from '@vercel/analytics'
-import { useTheme } from './ThemeProvider'
-import s from './home/Home.module.css'
-
-const links = [
-  { name: 'Writing', href: '/blog', anchor: '#writing' },
-  { name: 'Apps', href: '/products', anchor: '#apps' },
-  { name: 'Videos', href: '/videos' },
-  { name: 'Résumé', href: '/resume', event: 'resume_click_nav' },
-  { name: 'Contact', href: '/contact', event: 'contact_click_nav' },
-]
+import { NAV_LINKS, navCurrent } from '@/lib/site-nav'
+import { SOCIAL_LINKS } from '@/lib/social'
 
 export default function Header() {
-  const pathname = usePathname()
-  const { theme, toggleTheme } = useTheme()
-  const home = pathname === '/'
+  const pathname = usePathname() ?? '/'
+  const menuRef = useRef<HTMLDialogElement>(null)
+  const stripRef = useRef<HTMLUListElement>(null)
+
+  // Following a link in the menu changes the route; the menu closes with it.
+  useEffect(() => {
+    if (menuRef.current?.open) menuRef.current.close()
+  }, [pathname])
+
+  // Keep the current page visible in the phone link row, which scrolls sideways.
+  useEffect(() => {
+    const row = stripRef.current
+    const current = row?.querySelector<HTMLElement>('a[aria-current]')
+    if (!row || !current || row.scrollWidth <= row.clientWidth) return
+    row.scrollLeft = Math.max(0, current.offsetLeft - 12)
+  }, [pathname])
+
+  const links = (className?: (href: string) => string | undefined) =>
+    NAV_LINKS.map(({ name, href, event }) => (
+      <li key={href} className={className?.(href)}>
+        <Link
+          href={href}
+          aria-current={navCurrent(pathname, href)}
+          className={!className && href === '/subscribe' ? 'nav-sub' : undefined}
+          onClick={event ? () => track(event) : undefined}
+        >
+          {name}
+        </Link>
+      </li>
+    ))
 
   return (
-    <header className={s.paper} id="top">
-      <a className={s.skip} href="#main">Skip to content</a>
-      <div className={`site-width ${s.header}`}>
-        <Link className={s.monogram} href={home ? '#top' : '/'} aria-label="Tarek Alaaddin, home">
-          T<span>A</span>
-        </Link>
-        <nav aria-label="Main" className={home ? undefined : s.directory}>
-          {links.map(({ name, href, anchor, event }) => {
-            if (home && href === '/videos') return null
-            if (home && anchor) return <a key={href} href={anchor}>{name}</a>
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={pathname === href ? 'page' : pathname.startsWith(href + '/') ? 'location' : undefined}
-                onClick={event ? () => track(event) : undefined}
-              >
-                {name}
-              </Link>
-            )
-          })}
-          {!home && (
-            <button type="button" aria-label="Dark mode" aria-pressed={theme === 'dark'} onClick={toggleTheme}>
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                <circle cx="10" cy="10" r="8" />
-                <path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor" />
-              </svg>
+    <>
+      <a className="skip" href="#main">Skip to content</a>
+      <header className="site-head">
+        <div className="wrap head-row">
+          <Link className="brand" href="/" aria-label="Tarek Alaaddin, home">
+            <span className="brand-mark" aria-hidden="true" />
+            <span className="bn">Tarek Alaaddin</span>
+          </Link>
+          <nav className="site-nav" aria-label="Main">
+            <ul>{links()}</ul>
+          </nav>
+          <div className="head-mobile">
+            <button
+              className="menu-btn"
+              type="button"
+              aria-haspopup="dialog"
+              aria-controls="site-menu"
+              onClick={() => menuRef.current?.showModal()}
+            >
+              <i aria-hidden="true" />
+              Menu
             </button>
-          )}
+          </div>
+        </div>
+        <nav className="strip" aria-label="Main, compact">
+          <ul ref={stripRef}>{links((href) => (href === '/subscribe' ? 'pin' : undefined))}</ul>
         </nav>
-      </div>
-    </header>
+      </header>
+
+      <dialog id="site-menu" ref={menuRef} className="site-menu on-dark" aria-label="Site menu">
+        <div className="m-in">
+          <div className="m-top">
+            <span className="brand">
+              <span className="brand-mark" aria-hidden="true" />
+              Tarek Alaaddin
+            </span>
+            <button
+              className="x-btn"
+              type="button"
+              aria-label="Close menu"
+              onClick={() => menuRef.current?.close()}
+            >
+              ×
+            </button>
+          </div>
+          <nav aria-label="Main, menu">
+            <ol>
+              {NAV_LINKS.map(({ name, href, event }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={navCurrent(pathname, href)}
+                    onClick={() => {
+                      if (event) track(event)
+                      // Same-page links don't change the route, so close here too.
+                      menuRef.current?.close()
+                    }}
+                  >
+                    {name}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <div className="m-foot">
+            {SOCIAL_LINKS.map(({ name, url }) => (
+              <a key={name} className="link ext" href={url} target="_blank" rel="noopener noreferrer">
+                {name}
+              </a>
+            ))}
+          </div>
+        </div>
+      </dialog>
+    </>
   )
 }

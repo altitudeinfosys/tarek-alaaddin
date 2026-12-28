@@ -1,7 +1,6 @@
 const SUBSCRIBED_KEY = 'newsletter-popup-subscribed'
 
 export const SUBSCRIBED_EVENT = 'newsletter:subscribed'
-export const POPUP_VISIBILITY_EVENT = 'newsletter:popup-visibility'
 
 export function isSubscribed(): boolean {
   try {

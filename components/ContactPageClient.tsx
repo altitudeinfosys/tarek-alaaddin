@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
 import Turnstile from '@/components/Turnstile'
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
@@ -99,16 +101,15 @@ export default function ContactPageClient() {
   }
 
   return (
-    <div className="bg-paper">
+    <div>
       {/* Main Content */}
-      <div className="site-width page-intro">
+      <div className="wrap page-top">
         <div>
           {/* Page Header */}
           <div className="mb-8">
-            <h1 className="page-title mb-4">
-              Get in touch
-            </h1>
-            <p className="text-[1.15rem] text-gray-700 dark:text-gray-300 max-w-2xl">
+            <p className="eyebrow">Contact</p>
+            <h1 className="h-page">Get in touch.</h1>
+            <p className="lede" style={{ marginTop: 16 }}>
               Have an opportunity or want to connect? I&apos;d love to hear from you.
             </p>
           </div>
@@ -116,8 +117,8 @@ export default function ContactPageClient() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Contact Form */}
             <div className="lg:col-span-2 min-w-0">
-              <div className="border-t border-rule pt-6">
-                <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-gray-900 dark:text-white mb-6">
+              <div className="panel panel-pad panel-shadow">
+                <h2 className="h3 mb-6">
                   Send a message
                 </h2>
                 <form onSubmit={handleSubmit} noValidate className="space-y-6">
@@ -327,6 +328,15 @@ export default function ContactPageClient() {
 
             {/* Contact Info */}
             <div className="lg:col-span-1 space-y-6">
+              <div className="side-photo">
+                <Image
+                  src="/images/tarek-presenter.jpg"
+                  alt="Tarek presenting a platform architecture to a team"
+                  width={1536}
+                  height={1024}
+                  sizes="(max-width: 1024px) 100vw, 380px"
+                />
+              </div>
               <div className="border-t border-rule pt-6">
                 <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-gray-900 dark:text-white mb-5">
                   Contact info
@@ -376,7 +386,9 @@ export default function ContactPageClient() {
               <div className="border-t border-rule pt-6">
                 <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-gray-900 dark:text-white mb-2">Let&apos;s connect</h2>
                 <p className="text-[0.95rem] text-gray-700 dark:text-gray-300 mb-5">
-                  Find me on LinkedIn, X, or check out my work on GitHub.
+                  Find me on LinkedIn, X, or check out my work on GitHub. Not hiring, just curious?{' '}
+                  <Link className="link" href="/subscribe">Get new posts by email</Link> or{' '}
+                  <Link className="link" href="/videos">watch the videos</Link>.
                 </p>
                 <div className="flex gap-2">
                   <a

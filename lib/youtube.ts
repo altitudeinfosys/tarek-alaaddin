@@ -1,3 +1,6 @@
+import { cache } from 'react'
+import { YOUTUBE_CHANNELS, type YouTubeChannel } from './youtube-channels'
+
 const API_BASE = 'https://www.googleapis.com/youtube/v3'
 const MAX_PAGE_SIZE = 50
 
@@ -7,24 +10,7 @@ const MAX_SHORT_SECONDS = 180
 // Keep in step with `revalidate` in app/videos/page.tsx.
 const CACHE_SECONDS = 21600
 
-export interface YouTubeChannel {
-  id: string
-  name: string
-  url: string
-}
-
-export const YOUTUBE_CHANNELS = {
-  ai: {
-    id: 'UCnLjEpTIrRBcnPbL_7JbtuA',
-    name: 'Tarek Alaaddin',
-    url: 'https://www.youtube.com/@TarekAlaaddin',
-  },
-  selfDevelopment: {
-    id: 'UCcTn9gGucOoiFnAl0-pepbw',
-    name: 'Tarek Alaaddin Unfiltered',
-    url: 'https://www.youtube.com/@TarekAlaaddinUnfiltered',
-  },
-} satisfies Record<string, YouTubeChannel>
+export { YOUTUBE_CHANNELS, subscribeUrl, type YouTubeChannel } from './youtube-channels'
 
 /** Videos pinned at the top of the page. An ID that no longer exists is skipped. */
 export const FEATURED_VIDEO_IDS = ['4PHCyBRFB5U', 'D6wZ7Lms474', 'oEJ9VVgTmg0']
@@ -217,3 +203,26 @@ export async function getAllChannelVideos() {
   ])
   return { ai, selfDevelopment }
 }
+
+/**
+ * Videos for a statically rendered page.
+ *
+ * At runtime an error must propagate: Next.js then keeps serving the last good
+ * page. There's no earlier page during a build, and a YouTube outage shouldn't
+ * block a deploy, so a build gets null and the page falls back to channel links.
+ */
+let buildFailureLogged = false
+
+export const loadVideos = cache(async () => {
+  try {
+    return await getAllChannelVideos()
+  } catch (error) {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') throw error
+    if (!buildFailureLogged) {
+      buildFailureLogged = true
+      const reason = error instanceof Error ? error.message : String(error)
+      console.warn(`[videos] Building without video data: ${reason}`)
+    }
+    return null
+  }
+})
