@@ -1,0 +1,102 @@
+---
+title: "MiniCPM-o 5.5: A Local Voice Model That Understands More Than It Can Reliably Do"
+description: "OpenBMB's Apache 2.0 model watches, listens, speaks and calls tools at the same time, and can run on your own hardware. Its published numbers suggest treating it as a foundation, not a finished agent."
+date: "2026-12-29"
+category: "ai-tools"
+tags: ["minicpm-o", "openbmb", "voice-agents", "open-source-ai", "local-ai"]
+image: "/images/blog/minicpm-o-5-5-local-voice-agent.webp"
+imageAlt: "Editorial cover illustration for MiniCPM-o 5.5: A Local Voice Model That Understands More Than It Can Reliably Do"
+published: true
+featured: false
+slug: "minicpm-o-5-5-local-voice-agent"
+---
+
+MiniCPM-o 5.5 is an open model that watches, listens, speaks and calls tools at the same time, and it can run locally. By OpenBMB's own published numbers, it understands a live scene better than it acts on one. So build on it, but keep its tools limited and a human approving them.
+
+Here is an illustrative scenario, not a reported event. You share your screen and talk through a bug. Mid-sentence, a test run turns red in your terminal. The assistant is still listening to you and still watching the screen, so it mentions the failure and asks whether to rerun the test.
+
+That is the interaction this model is designed for. Whether the rerun actually happens on the first try is a separate question, and the numbers below speak to it.
+
+This is an overview from published sources as of December 29, 2026, not a hands-on review.
+
+## What was released
+
+OpenBMB's [repository news](https://github.com/OpenBMB/MiniCPM-o) lists the MiniCPM-o 5.5 API on December 23, 2026 and the open-source release on December 29.
+
+The [model card](https://huggingface.co/openbmb/MiniCPM-o-5_5) describes a 35B-A3B mixture-of-experts architecture: about 35 billion parameters in total, about 3 billion active. Weights and code are under Apache License 2.0.
+
+## What "at the same time" means
+
+The model card contrasts two modes. A half-duplex assistant waits for you to finish speaking. A full-duplex one keeps listening while it speaks.
+
+OpenBMB says MiniCPM-o 5.5 continuously processes live video and audio while speaking, reasoning and calling tools. The web demo supports live camera video, screen sharing and custom tools.
+
+According to OpenBMB's [model page](https://openbmb.cn/en/model/minicpm-o-5-5), this all runs on one timeline. In each time slice, the model generates speech first, then uses the remaining compute time to reason and generate tool calls. Tools return results asynchronously, so it can keep talking and tracking its surroundings while it waits.
+
+The developer sets the boundaries. With what OpenBMB calls DuFlex, you choose what the model monitors, when it speaks up or acts silently, and which tools it may use. Depending on those tools, it can explain results aloud, mark items on the screen, or operate the interface directly.
+
+## The numbers that matter
+
+All three benchmarks below were published by OpenBMB on its model page and are not independently verified here. They measure different things, so the scores are not points on one scale.
+
+**Omni-StreamingEval** (real-time audiovisual understanding):
+
+- MiniCPM-o 5.5: 76.6
+- Doubao-Seed-Realtime-1.0: 61.5
+- Gemini 4 Live: 48.9
+
+**FDB v3** (full-duplex multi-step tool use, first-attempt success):
+
+- MiniCPM-o 5.5: 60%
+- Gemini 4 Live: 59%
+- GPT-Live-1: 45%
+
+**OmniLiveAct** (tool calls triggered by live audio and video, first-attempt success):
+
+- MiniCPM-o 5.5: 35%
+- GPT-Live-1.2 (GPT-6.3 Astra): 30.0%
+- Gemini 4 Live: 6.3%
+
+OpenBMB notes that Gemini 4 Live was evaluated at its default thinking level.
+
+The pattern across the three is what matters. On understanding, OpenBMB reports a clear lead. On multi-step tool use, it reports a one-point edge over Gemini 4 Live. On acting in response to what it sees and hears, 35% is the highest score in OpenBMB's comparison, and it still means about two in three attempts did not succeed the first time.
+
+That last benchmark is the one closest to the red-test scenario above.
+
+## What running it locally involves
+
+The [GGUF listing](https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf) puts the Q4_K_M language-model weights at 21.17 GB and Q8_0 at 36.90 GB. Audio, vision and speech component files add about 3.5 GB, so a Q4_K_M setup is about 24.7 GB to download. Those are file sizes, not runtime memory.
+
+One documented route is OpenBMB's [Mac guide](https://github.com/openbmb/llama.cpp-omni/blob/main/docs/SKILL.md) for Apple Silicon. It was tested on an M5 with 32 GB and recommends at least 32 GB of RAM and at least 35 GB of disk for weights and build. You build the llama.cpp-omni engine from source and start several services. The worker serves one call at a time.
+
+The guide also sets a limit. On that Mac, tool calling must be disabled. A tool-calling session needs about 1.25 seconds of compute per second of conversation, which is 25% over the real-time budget, and speech stutters. Plain full-duplex conversation costs about 0.8 seconds per second and stays smooth.
+
+So on the documented Mac setup, you get the conversation locally, but not the tools.
+
+Separately, OpenBMB's [documentation](https://github.com/OpenBMB/MiniCPM-o/blob/main/docs/minicpm_o5dot5_en.md) says optimizations cut memory use from 42.4 GiB to 7.58 GiB, an 82% reduction, and enable real-time local interaction on an M4 iPad. The 7.58 GiB figure is a memory footprint, not a download size.
+
+## Local does not automatically mean private
+
+This is editorial reasoning, not a sourced claim. Local processing can keep screen, camera and microphone input on your hardware. That stops being true if your app uses the hosted API, or delegates work to an external agent that sends data out.
+
+The second case is relevant because of [CPM-o Desktop](https://github.com/OpenBMB/CPM-o-Desktop), OpenBMB's open-source desktop harness. In it, the model stays in the foreground conversation and hands longer work to a task model or local agents, including Codex and Claude Code. Follow-ups and cancellations go to the active task.
+
+The harness also has a permission model: approve a tool once, approve it for the session, or deny it.
+
+## A model, not a product
+
+A loose comparison helps set expectations. [Skydive](https://openai.com/index/meet-skydive/), announced December 14, 2026, is a finished feature of the ChatGPT desktop app that sees the screen and clicks, types and navigates through apps. At launch it went to certain paid plans.
+
+MiniCPM-o 5.5 is a downloadable model. What it can do depends on the tools a developer connects. The sources cited here do not compare the two.
+
+## How to treat it
+
+This section is opinion.
+
+Start with plain conversation and screen understanding, since that is where OpenBMB reports its clearest lead and where the documented Mac setup stays smooth.
+
+Then add tools sparingly. A 35% first-attempt success rate on live-triggered actions argues for a short tool list and for human approval of anything that changes state. The DuFlex controls and the approve-or-deny permissions in CPM-o Desktop exist for this.
+
+And before you call the setup local, check where each tool and delegated task sends its data.
+
+To follow future posts, see the [subscribe page](/subscribe).
