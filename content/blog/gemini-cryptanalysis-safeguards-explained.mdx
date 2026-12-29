@@ -1,0 +1,103 @@
+---
+title: "Google Says Out Loud What Gemini Won't Help Break"
+description: "Google DeepMind announced a new limit on Gemini: help with breaking widely used cryptography. It said what stays allowed and admitted some legitimate requests may be refused, but not what a user sees when a request is caught."
+date: "2026-12-28"
+category: "ai-security"
+tags: ["gemini", "ai-safety", "cryptography", "post-quantum-cryptography", "google-deepmind"]
+image: "/images/blog/gemini-cryptanalysis-safeguards-explained.webp"
+imageAlt: "Editorial cover illustration for Google Says Out Loud What Gemini Won't Help Break"
+published: true
+featured: false
+slug: gemini-cryptanalysis-safeguards-explained
+---
+
+Picture two people opening Gemini on the same day. This is an invented scenario, for illustration only.
+
+The first asks for help moving an app to post-quantum cryptography. The second asks for help weakening a widely used encryption scheme.
+
+Google DeepMind has now said in public which side of the line each request falls on. The first is still supported. The second is what its new safeguards are intended to prevent.
+
+Nobody tested how Gemini answers either request. This article is a reading of published documents, not a hands-on test.
+
+The reading comes to this: Google announced a new limit, said what stays allowed, and admitted that some legitimate requests may be refused. In my opinion, announcing a limit up front is the better way to add a guardrail. But the announcement leaves open what you see when your request is the one that gets caught.
+
+## What Google announced
+
+On December 27, 2026, DeepMind published [a post on dedicated cryptanalysis safeguards for Gemini](https://deepmind.google/blog/dedicated-cryptanalysis-safeguards-for-gemini/). It defines cryptanalysis as "the field studying attacks on cryptographic schemes".
+
+The core sentence is this one:
+
+> we have started rolling out safeguards on our latest Gemini models (presently Carbon and Neon) intended to prevent using Gemini to break widely used cryptographic schemes, weaken hardness assumptions underlying cryptography, or reduce the gap between computational complexity classes in ways that impact cryptography.
+
+The models are [Gemini 4 Carbon](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-carbon-now-available/) (announced as available November 10, 2026) and [Gemini 4 Neon](https://blog.google/intl/en-in/products/introducing-gemini-4-neon/) (introduced November 18, 2026).
+
+Three terms in the announcement need plain definitions:
+
+- **Hardness assumptions:** Modern encryption generally relies on math problems believed to be too hard to solve in any practical amount of time. That belief is the hardness assumption, and weakening it weakens the encryption built on it.
+- **Complexity classes:** These are the categories computer scientists use to group problems by how hard they are to solve.
+- **Post-quantum cryptography:** These are encryption methods designed to hold up against quantum computers as well as conventional ones.
+
+Note the verb tense in the quote. The rollout has started, and the post does not say when it finishes.
+
+## Why now
+
+DeepMind's stated reason is that recent progress "shows that some widespread cryptographic schemes are not as secure as previously thought against an attacker using AI or a quantum computer."
+
+That sentence is easy to over-read. It does not say the encryption in use today has been broken.
+
+A [joint statement](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities) dated December 2 from the Office of the National Cyber Director, the NSA and CISA sets the level of alarm. It says the current assessment is that recent advances "do not present an immediate and widespread threat to that cryptography."
+
+The same statement calls on industry and government "to work together to expeditiously upgrade our digital infrastructure and cybersecurity capabilities". So the agencies' current assessment is that recent advances do not pose an immediate, widespread threat, while still urging faster upgrades.
+
+A day later, [Google said](https://blog.google/innovation-and-ai/technology/safety-security/post-quantum-cryptography-statement/) it had signed a statement with seven other technology companies supporting the move to NIST's post-quantum standards. That pledge is about migration. It says nothing about whether the other companies restrict cryptanalysis help.
+
+## What stays allowed
+
+This is the part most readers of this site will care about, and DeepMind is specific.
+
+Defenders "can still use Gemini to port their code to post-quantum cryptography and to secure their software with cryptographic libraries." The post also names security reviews, rewriting parts of a system for stronger security, and defensive security operations.
+
+Study and research are covered too: "Gemini continues to support educational and textbook study of cryptography and cryptanalysis algorithms." The post says Gemini will continue to help generate and check mathematical proofs.
+
+DeepMind expects the guardrails "to affect a limited number of very specific requests."
+
+Then comes the admission:
+
+> We acknowledge that AI-based guardrails for dual-use operations such as cryptanalysis can occasionally result in unnecessary refusals.
+
+DeepMind says it is refining the safeguards to reduce false positives. It gives no rate.
+
+## What the post does not say
+
+The post does not describe:
+
+- how the safeguards work
+- an example of a blocked request
+- a false-positive rate
+- what a user is told when a request is caught
+- an appeal path
+- special access for researchers whose work falls on the restricted side
+
+The policy side is also unfinished. DeepMind says it "will be updating" Google's Generative AI Prohibited Use Policy to make the cryptography prohibition "even more explicit". That is a promise, not a completed change.
+
+As of December 28, the [current policy](https://policies.google.com/terms/generative-ai/use-policy), last modified December 17, 2024, does not mention cryptography. It does already prohibit compromising the security of others' or Google's services.
+
+A [preview of the version taking effect January 5, 2027](https://policies.google.com/terms/generative-ai/use-policy/update) does not mention cryptography either. Nothing in these documents says whether that version is the promised update.
+
+The preview does include language the current policy lacks: "We may block or modify inputs and outputs that violate this policy". It does not say whether a user is told when something is modified.
+
+That line needs care. It is a general line covering the whole policy, not a description of the cryptanalysis safeguards. It does not show that Gemini silently modifies anything.
+
+## Why saying it out loud is the better way
+
+This section is opinion.
+
+A limit you learn about from an announcement is one you can plan around. A limit you discover mid-task is one you only suspect. Google chose the first, named the affected models, listed what remains supported, and conceded the guardrail can occasionally misfire. That is more than a bare policy edit would have given.
+
+[An earlier post here](/blog/claude-silent-data-edits-local-ai) argued that a refusal is workable but a silent change to your data is not. By that test, Google's announcement gets partway. DeepMind's own word for the failure it admits is "refusals", which is the workable kind. But the post never describes what the person on the receiving end actually sees.
+
+Go back to the two people at the start. The post tells the first that their work remains supported. If the guardrail wrongly catches them anyway, the post does not say how they would know, or what they could do about it.
+
+That is the detail worth watching for when the policy update arrives.
+
+[Subscribe to the newsletter](/subscribe)
