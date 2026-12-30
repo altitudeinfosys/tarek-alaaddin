@@ -1,0 +1,114 @@
+---
+title: "Five People, 67,223 Agents, No Pull Requests: The Rules Live in the Merge Gate"
+description: "Lauren Tan's Grok Build project keeps written instructions short and puts mechanical rules into code, types, tests, and a merge gate that blocks changes. Here is what her public posts show and what a small team can borrow."
+date: "2026-12-30"
+category: "ai-tools"
+tags: ["grok-build", "coding-agents", "ci-cd", "code-review", "developer-tools"]
+image: "/images/blog/lauren-tan-grok-build-merge-gate.webp"
+imageAlt: "Editorial cover illustration for Five People, 67,223 Agents, No Pull Requests: The Rules Live in the Merge Gate"
+published: true
+featured: false
+slug: "lauren-tan-grok-build-merge-gate"
+---
+
+If a rule must always hold, an instructions file is the wrong place for it. Put it in code, types, tests, and a merge gate that blocks the change, and keep the written instructions short and reserved for judgment calls.
+
+A concrete public example is a project Lauren Tan described on December 28, 2026. [Her post](https://x.com/poteto/status/2137749795133354178) says the project is "very light on skills and unstructured text. instead, there's a ton of mechanical enforcement and extreme Shift Lefts."
+
+Some context matters before the numbers.
+
+This is her personal workflow, not a product launch and not the default behavior of Grok Build. [Her X profile](https://x.com/poteto), as checked on December 30, 2026, lists her as "Grok Bot at SpaceX Super Intelligence." She works on Grok products, so she is not a neutral judge of a Grok tool.
+
+Every figure below is self-reported in the images attached to her post and has not been independently audited. This article is an overview of those public posts, not a hands-on review.
+
+## What the posts show
+
+Three Grok Build Projects work in one repository: a Coordinator for strategy, triage, and audits, a Feature Engine for core builds and fixes, and a Performance Engine for build and runtime speed.
+
+It is not hands-off. She writes that she is "still quite in the loop with the main coordinator Project," and that four other people are in the Projects too.
+
+There are no pull requests. [The first image](https://x.com/poteto/status/2137749795133354178/photo/1) reads "No PRs, direct to main," with a merge queue as the sole writer, batches of three or fewer, and no merge commits on main.
+
+The reported week, December 22 to 28:
+
+- [4,654 commits landed on main](https://x.com/poteto/status/2137749795133354178/photo/2), with 1 revert and a peak of 1,058 commits in a day
+- [1,232 issues closed](https://x.com/poteto/status/2137749795133354178/photo/3), and 227 pre-merge defects "Stopped by serialized queue before main"
+- 69% of commits carrying tests, 91% after a reset (the commit chart marks "Rewrote the repo" at the end of December 24)
+- [67,223 cloud agents spawned](https://x.com/poteto/status/2137749795133354178/photo/4), peaking at 1,808 in an hour
+
+That last figure is the total spawned over seven days, not the number running at once.
+
+## Where the rules live
+
+[One image](https://x.com/poteto/status/2137749795133354178/photo/7) states the split directly: "Code, types, and tests enforce mechanics. Skills hold only durable judgment." The judgment lives in short files in `.agents/skills/`.
+
+The mechanical side is the larger part.
+
+**Review is separated from building.** [The flow](https://x.com/poteto/status/2137749795133354178/photo/5) runs from a task to two blinded builders, then two blinded reviewers, labeled "4 independent models," with no self-review. The image does not name the models or say what is hidden from each agent.
+
+**The gate tests the exact commit.** After the merge queue, changes run on exact-SHA virtual machines on Linux, macOS, and Windows before reaching main. A fail-closed bisect handles failures: "Bounce fault, land clean."
+
+**The tests themselves are tested.** [Another image](https://x.com/poteto/status/2137749795133354178/photo/8) describes automated fault injection: "Planted bugs must be killed or the commit blocks." Benchmark gates fail before merge on speed and memory regressions. "Zero-work guards" target what the image calls "Broken main & silent skips."
+
+**Even the written instructions are gated.** "[Every skill edit ships behind a blinded A/B eval](https://x.com/poteto/status/2137749795133354178/photo/6)." Edits that pass ship, regressions are dropped, and scheduled audits feed new edits.
+
+So the text that remains is short, and it has to prove it helps.
+
+## How short is short
+
+In [a separate post](https://x.com/poteto/status/2137630422595231887) the same day, Tan named three skills she has been enjoying: `/design-principles`, `/project-goals`, and `/empirical-research`. She added: "i think in 2027 you will probably only need these 3 elemental ones so your agents can work more autonomously."
+
+That is a prediction, not a description of the project. The eval image lists three more skills in use: Code Review, Perf Analysis, and Prioritization. She also notes that "you will need to stay in the loop in the beginning as you flesh these principles and goals out."
+
+Asked "[Committing straight to main now? Are PRs dead?](https://x.com/poteto/status/2137754068705513486)", she answered "yep." Read that as a statement about her own workflow. It sits on top of everything above: a serialized queue, independent review, and a three-OS gate.
+
+## Our read on the numbers
+
+This section is this site's analysis, not Tan's.
+
+67,223 agents across 4,654 commits is roughly 14 agents spawned per commit. That is far beyond what a small team runs.
+
+The figures also have limits. Commit counts don't show the size or value of the changes, and one revert describes one week. No cost figures are given.
+
+The scale doesn't transfer, but the division of labor between text and checks does.
+
+## What a small team can take from it
+
+Also our analysis. Her own "[Your Setup](https://x.com/poteto/status/2137749795133354178/photo/9)" image lists four steps: write short skills, split build and review, serialize main, and eval every skill edit. Its footer says the setup "Runs across Grok Build Projects or any parallel agent setup."
+
+A small team need not drop pull requests to apply it.
+
+**Protect main and require checks.** Require type checks, lint, and tests before merge. GitHub's branch protection also offers a "[Require merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)" setting.
+
+**Have a separate agent review each change.** Ideally it is a different model from the one that wrote the change.
+
+**Convert repeated mistakes into checks.** An illustrative scenario, not a real event: an instructions file says never to import the database client from UI code. An agent does it anyway, twice. Instead of adding a third, sterner paragraph, add a lint rule that fails the build, and delete the paragraph.
+
+**Test instruction changes blind.** Before changing an instruction file, run the old and new versions on a few representative tasks and compare the results without knowing which is which. Drop rules that don't help. Her image puts it as "Delete rules with zero lift."
+
+## The trap: a skipped check can look like a pass
+
+A required check is not necessarily a check that ran.
+
+GitHub's documentation says required checks count as satisfied with a successful, skipped, or neutral status. Its [troubleshooting page](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks) adds two details:
+
+- A job skipped by a conditional reports "Success."
+- When a job depends on a failed job, "The dependent job is skipped and may not block merging." The documented fix is `always()` with `needs`.
+
+Not every skip passes. A workflow skipped by path or branch filtering stays "Pending" and blocks merging.
+
+This is close to the "silent skips" problem her image names. A gate that passes when nothing ran is only a written instruction in another form.
+
+The way to find out is to break something on purpose: open a change that should fail and confirm the merge is blocked.
+
+An earlier post covers a related idea, [giving an agent a way to check its own work](/blog/how-claude-code-creator-works-now).
+
+Tan says she "will share more details in the future," so the open questions about models and blinding may get answers.
+
+## One thing to do
+
+Pick one rule your agents sometimes ignore and turn it into a check that blocks the merge.
+
+---
+
+[Subscribe to the newsletter](/subscribe)
