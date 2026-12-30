@@ -1,0 +1,88 @@
+---
+title: "Codex Cloud Previews iPhone Apps Without Xcode. Installing One Still Needs a Mac."
+description: "OpenAI says you can now describe an iPhone or iPad app in Codex Cloud and try a live preview without setting up Xcode. A preview is not an installed app, and it is not an App Store release."
+date: "2026-12-29"
+category: "ai-tools"
+tags: ["codex-cloud", "openai", "ios-development", "vibe-coding", "xcode"]
+image: "/images/blog/codex-cloud-iphone-ipad-app-previews.webp"
+imageAlt: "Editorial cover illustration for Codex Cloud Previews iPhone Apps Without Xcode. Installing One Still Needs a Mac."
+published: true
+featured: false
+slug: "codex-cloud-iphone-ipad-app-previews"
+---
+
+You can now start an iPhone or iPad app idea in Codex Cloud and try it without setting up Xcode. What you get is a browser preview, though, not an app installed on your phone and not an App Store release.
+
+OpenAI's own demo video shows both halves of that. The prompt in the video is one line: "Add backflips to my iOS game." Codex shows an edited file named `Tricks.swift` and replies that it added a button, telling the user to tap Flip in midair. Beside the chat sits the preview of a snowboarding game, with a snowboarder upside down in midair.
+
+That is the whole loop: ask, try, ask again. But the game is running in a preview next to a chat, not from a home screen icon.
+
+This is an overview based on what OpenAI and Apple have published, not a hands-on review. The pages cited were checked on December 29, 2026.
+
+## What OpenAI announced
+
+On December 28, 2026, [OpenAI Developers posted on X](https://x.com/OpenAIDevs/status/2137619257206976604) that users can now build and preview iPhone apps from an iPhone. On desktop or mobile, you describe the iOS app in Codex Cloud, interact with a live preview alongside the chat, and iterate. The post says no Xcode setup is required.
+
+A [follow-up post in the same thread](https://x.com/OpenAIDevs/status/2137619269257191865) adds that previews support both iPhone and iPad app development. On ChatGPT Plus, Pro, or Business plans, you select a cloud environment in Codex to start.
+
+If Xcode is what kept your idea in a notes app, this is the part that changes. The first step is now a sentence in a chat.
+
+*In my opinion, vibe coding is nearly solved: describe an app, and AI models can build most of it. This brings the same describe, try, revise loop to iPhone and iPad apps.*
+
+## How the loop works
+
+Codex Cloud runs coding tasks on OpenAI-managed computers, according to OpenAI's Help Center article ["Using Codex Cloud"](https://help.openai.com/en/articles/20001545-using-codex-cloud). Cloud tasks can continue while your computer is asleep.
+
+The same article lays out the steps inside a cloud task:
+
+1. Describe the app.
+2. Ask Codex to show a preview.
+3. Try the controls.
+4. Tell Codex what to change.
+
+The [Codex Cloud docs](https://learn.chatgpt.com/docs/cloud) say where to start. On the web or in the desktop app, start a chat and choose **Work in > Cloud**. On mobile, open Codex. If the default environment is available, you can start without choosing a repository.
+
+To try the preview on a phone, the Help Center says to sign in with the account that owns the cloud environment and open the private link from the chat.
+
+Access comes with conditions. The Help Center describes this as available to people with Codex Cloud access on ChatGPT Plus, Pro, or Business. In a managed workspace, the administrator also controls Codex cloud access. Android and Apple Watch previews are not supported.
+
+## Three outcomes that are easy to confuse
+
+A working preview can feel like a finished app. It helps to keep three outcomes apart.
+
+**A working preview.** This is what the announcement covers. You try the app in your browser and tell Codex what to change. The link is private and requires signing in with the account that owns the cloud environment, so it is a way to try your own work, not a way to hand an app to other people.
+
+**An installed native app.** The Help Center is plain about this: opening the link does not install the app. To build, sign, and install the native app, you need a Mac with Xcode.
+
+**A published App Store app.** This step belongs to Apple. Apple's ["Submitting" page](https://developer.apple.com/app-store/submitting/) says Apple reviews submissions, including apps and app updates, to confirm they are safe, secure, and reliable. Developers complete an age rating questionnaire and provide app privacy details in App Store Connect, and the privacy details are required to submit new apps and updates. The same page describes TestFlight as Apple's beta testing service for collecting feedback from testers.
+
+So the Xcode barrier has moved rather than disappeared. It used to stand in front of the first step. Now it stands between a preview you like and an app on a device.
+
+## Getting your work out of the preview
+
+Neither the announcement nor the Help Center article describes a dedicated step for moving a project into Xcode. What the Codex Cloud docs do describe is general: you can inspect changed files, check results, request follow-up changes, and commit or open a pull request.
+
+The Help Center adds a few cautions worth acting on early:
+
+- Review the changes and test results before using the work.
+- Commit important work to source control.
+- A new task creates a separate workspace and does not recover another task's uncommitted changes.
+- By default, saved virtual machine state is recoverable for up to 7 days after the last start of a turn or task resume.
+
+In practice, a preview you care about should not live only inside a task. Commit it.
+
+## What this means for your idea
+
+Based on what OpenAI has published, you can now find out whether your app idea is any good before you deal with Xcode at all. You describe it, try the controls, and revise.
+
+If the idea holds up, the Mac, Xcode, and Apple's submission process are all still ahead of you. The difference is that you would be taking them on for an app you have already tried.
+
+[Subscribe to the newsletter](/subscribe)
+
+## Sources
+
+- [OpenAI Developers on X, December 28, 2026](https://x.com/OpenAIDevs/status/2137619257206976604): announcement and demo video
+- [OpenAI Developers on X, follow-up post, December 28, 2026](https://x.com/OpenAIDevs/status/2137619269257191865)
+- [OpenAI Help Center, "Using Codex Cloud"](https://help.openai.com/en/articles/20001545-using-codex-cloud)
+- [Codex Cloud docs](https://learn.chatgpt.com/docs/cloud)
+- [Apple, "Submitting"](https://developer.apple.com/app-store/submitting/)
