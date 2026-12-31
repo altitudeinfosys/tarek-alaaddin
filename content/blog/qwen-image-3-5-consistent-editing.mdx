@@ -1,0 +1,125 @@
+---
+title: "Qwen-Image-3.5 Targets the Hard Part of AI Image Editing: Keeping Everything Else the Same"
+description: "Alibaba's Qwen-Image-3.5 is aimed at edits that leave the rest of the image alone. The 100-plus-edit claim is Qwen's own and outside evidence is thin, so run a short 10-edit test on your own image first."
+date: "2026-12-30"
+category: "ai-tools"
+tags: ["qwen-image-3-5", "ai-image-editing", "alibaba", "image-generation", "ai-tools"]
+image: "/images/blog/qwen-image-3-5-consistent-editing.webp"
+imageAlt: "Editorial cover illustration for Qwen-Image-3.5 Targets the Hard Part of AI Image Editing: Keeping Everything Else the Same"
+published: true
+featured: false
+slug: "qwen-image-3-5-consistent-editing"
+---
+
+Picture an illustrative case: you upload a product photo and ask an AI editor to turn the mug blue. The mug turns blue. The sign behind it now has a misspelled word, and the person holding the mug has a slightly different face.
+
+That is the real test of an AI image editor. What matters is how well the parts you did not touch survive, especially across many revisions, more than whether one requested change comes out well.
+
+Alibaba's [Qwen-Image-3.5](https://qwen.ai/blog?id=qwen-image-3.5) is aimed squarely at that problem. Its headline claim, more than a hundred consistent edits, is Qwen's own, and outside evidence so far is thin. So before trusting it with a poster or product shot, run a short 10-edit test on your own image.
+
+This is an overview from published sources as of December 30, 2026, not a hands-on review.
+
+## What Qwen claims
+
+Qwen-Image-3.5 is a model for image generation and editing: text-to-image, image-to-image and multi-turn editing.
+
+The launch post describes the problem in terms most editors will recognize. In the past, Qwen says, three to five edits could be enough for a cover face to change or the lettering to blur.
+
+It says 3.5 can confine changes to the requested area and preserve pixel-level consistency elsewhere for more than a hundred rounds. Its showcased sequences include:
+
+- 500 edits changing the Mona Lisa's clothes
+- a 365-edit terrarium calendar
+- a 158-edit handwritten letter
+- a 100-edit baking story
+
+These are vendor-selected demonstrations. They show what the model can do in cases Qwen chose to publish, not what it will do on your image.
+
+## Why repeated edits tend to fall apart
+
+The problem is not specific to one vendor. A [May 2026 paper](https://arxiv.org/abs/2605.08250) studying diffusion-transformer image editors says multi-turn editing often leads to progressive semantic drift and quality degradation, and that the drift accumulates across editing rounds.
+
+A plain analogy is photocopying a photocopy. Each copy looks fine next to the one before it, but the tenth looks wrong next to the original.
+
+That paper describes image editors generally, not the internals of Qwen-Image-3.5. It does explain why a single good edit tells you little about the tenth.
+
+## The setting that matters is off by default
+
+The consistency behavior is controlled by a parameter. Alibaba's [API reference](https://www.alibabacloud.com/help/en/model-studio/qwen-image-generation-and-editing-api-reference) lists `consistent_edit`, which applies only to image editing with Qwen-Image 3.5 and defaults to `false`.
+
+When it is set to `true`, the documentation says the model "tries to preserve areas outside the requested edit". The wording is "tries", not a guarantee.
+
+Three practical details follow from the docs:
+
+- **Chain the images yourself.** To continue editing, send the previous result as the reference image. The [editing guide's](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-image-edit-guide) own example sends the previous image and the new instruction in each request and omits message history.
+- **Skip transparency while iterating.** `consistent_edit` is mutually exclusive with `force_rgba`, the forced transparent output. Alibaba advises RGB reference images and not requesting a transparent background in the prompt for iterative editing.
+- **Download your results.** Output is PNG, and image URLs expire after 24 hours.
+
+Prompts can be in English or Chinese, and edits with 3.5 accept 1 to 10 reference images. Output ranges from 512x512 to 2048x2048 total pixels.
+
+The launch post also lists native RGBA transparency and text rendering in dozens of languages.
+
+## What outside evidence shows so far
+
+Two outside data points are worth checking, and neither settles the question.
+
+**A ranking that measures something else.** [Arena's single-image edit leaderboard](https://arena.ai/leaderboard/image/image-edit/single-image), dated December 29, 2026, lists Qwen-Image-3.5 fourth of 68 models at 1,481, the same score as the third-placed model. That reflects user votes on image edits. It does not measure whether an image survives a long chain of edits.
+
+**A small test with mixed results.** [EvoLink](https://evolink.ai/blog/qwen-image-3-5-vs-3-0) sells API access to the model, so it is not a disinterested party. It ran two chains of 10 edits on one portrait with `consistent_edit` on, calling Alibaba Cloud Model Studio directly.
+
+- At 736x1104, the middle of the frame drifted down about 75 pixels by edit 10, and banding appeared at the top edge.
+- At 768x1152, it moved 0.03 pixels.
+
+Even in the steadier run, one edit slightly changed the facial contours, and another also removed a different tattoo. EvoLink says one portrait, two sizes and an uncontrolled seed cannot establish the cause.
+
+So the published record is a vendor's long demonstrations, a leaderboard that does not test long chains, and one small test in which results varied between two runs. That is why your own image is the evidence that counts.
+
+## A 10-edit test to run first
+
+This is our suggestion, not something performed for this article.
+
+1. **Build one test scene.** Include a person, a mug, a readable sign and a detailed background, at 1024x1024.
+2. **Fix the settings.** Turn `consistent_edit` on and keep the output size the same for every edit.
+3. **Make 10 small edits, one at a time.** Feed each result into the next: blue mug, add a spoon, change the shirt, add a plant, change one word on the sign, and so on.
+4. **Save every PNG.** The URLs expire.
+5. **Compare edits 1, 5 and 10 with the original.**
+
+Score two things separately:
+
+- Did the requested change happen?
+- Did the face, sign, framing and background stay put?
+
+Keeping the scores apart matters because an editor can do well on the first and poorly on the second, as in the mug example.
+
+## What the test costs
+
+Alibaba bills input and output images separately. At the [International deployment scope (Singapore) rates](https://www.alibabacloud.com/help/en/model-studio/qwen-image-3-5):
+
+| Item | Price |
+| --- | --- |
+| Input image | \$0.008 |
+| Output image, 1K | \$0.012 |
+| Output image, 2K | \$0.024 |
+
+One edit with one input and one output works out to \$0.020 at 1K or \$0.032 at 2K. Global scope is slightly lower.
+
+The 10-edit test comes to about \$0.20 at 1K before any free quota. A 100-edit chain would be \$2.00 at 1K or \$3.20 at 2K, before retries and the starting image.
+
+There is a [free quota](https://www.alibabacloud.com/help/en/model-studio/model-pricing), but it is small: 10 images total across input and output, in the Singapore region under International scope only. It is valid for 90 days from the latest of activation, model release or application approval.
+
+Because each edit counts an input and an output, that covers about five edits. Other regions have no free quota.
+
+## Where you can use it today
+
+Today, Qwen-Image-3.5 is hosted only. As of December 30, 2026, [Qwen's Hugging Face account](https://huggingface.co/Qwen) lists no Qwen-Image-3.5 weights, and the [Qwen-Image GitHub README](https://github.com/QwenLM/Qwen-Image) does not mention 3.5.
+
+You can try it through QwenCloud or Alibaba Cloud Model Studio, both linked from the Qwen launch post.
+
+If you need a model you can download, the earlier Qwen-Image and Qwen-Image-Edit are available under Apache 2.0. [Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) is also downloadable, but under a different license that is not Apache, so check it before commercial use.
+
+## The takeaway
+
+Qwen-Image-3.5 targets the right problem. The frustrating failure in multi-step editing is not just a bad edit, but a good edit that also changes something else in the image.
+
+Whether the model holds up for a hundred rounds on your posters, product shots or social images is not something the published evidence can tell you yet. Ten edits on your own image, at about \$0.20 at the 1K International rate, will show whether the unedited parts hold on the kind of image you work with.
+
+[Subscribe to the newsletter](/subscribe)
