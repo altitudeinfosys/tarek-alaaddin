@@ -1,0 +1,154 @@
+---
+title: "Anthropic Says Umber Finch Read No Chats. It Still Collected a Lot About the Computer."
+description: "Anthropic says an ended Claude Desktop fraud test did not read chats, yet it collected device identifiers and security settings. That is why a privacy notice has to cover the computer as well as the conversation."
+date: "2026-12-31"
+category: "ai-tools"
+tags: ["claude-desktop", "anthropic", "privacy", "device-fingerprinting", "ai-tools"]
+image: "/images/blog/claude-desktop-umber-finch-device-check.webp"
+imageAlt: "Editorial cover illustration for Anthropic Says Umber Finch Read No Chats. It Still Collected a Lot About the Computer."
+published: true
+featured: false
+slug: "claude-desktop-umber-finch-device-check"
+---
+
+From December 15 to 27, 2026, Claude Desktop ran a fraud check on some users' computers. Anthropic says the check "did not read your chats, documents, or anything you typed."
+
+By Anthropic's own account, it did collect device identifiers, disk encryption status, antivirus status, whether a VPN was in use, and whether an employer or school managed the machine.
+
+Both statements can be true at once. A desktop AI app can learn a lot about your computer without reading a single chat, so a clear notice has to cover device data as well as conversations.
+
+If you judge an AI app's privacy mainly by what happens to your chats, this test, called Umber Finch, shows what that leaves out.
+
+*This is an explainer based on published sources, not a hands-on test. All linked pages were checked on December 31, 2026.*
+
+## What Anthropic says the test collected
+
+The list comes from Anthropic's help article, ["Removing a fraud prevention test from Claude"](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude), updated December 29, 2026. It says details varied by device but included:
+
+- **Device identifiers:** machine IDs, hardware serial numbers, and public keys from the TPM security chip.
+- **Hardware:** processor, memory, graphics card, and disk model.
+- **Security setup:** operating system version, disk encryption status, and antivirus status.
+- **Connection:** the connection type, including whether a VPN or proxy was in use.
+- **Locale:** time zone, language, and country.
+- **Who controls the machine:** whether the computer was accessed remotely or managed by an employer or school.
+- **Certain tools:** whether some were present, such as ones used to disguise a device.
+
+None of that is a conversation. Together, it still says a lot about you and your setup: where you are, how you connect, how your machine is secured, and whether an employer or school manages it.
+
+Anthropic adds two limits. It says the identifiers were hashed (converted to a scrambled code) on the computer before being sent, except one public key the app created, which Anthropic hashed before storing. And it says the check couldn't control the device.
+
+## Why Anthropic ran it
+
+The stated reason is a spike in account abuse, "including concerted efforts to create fake accounts in bulk and resell them to people who've been banned or live in regions we don't support."
+
+That is a legitimate aim. Telling one real device from a batch of fake accounts generally means looking at the device.
+
+Anthropic says the test reached fewer than 10% of Free, Pro, Max, and Ultra accounts using the desktop app. It says the test never ran on Team or Enterprise plans, API accounts, or Claude Code in the terminal. A personal plan used on a work device may have been included.
+
+## What went wrong, in Anthropic's own words
+
+The complaint is not that fraud prevention exists. It is that users were not told.
+
+[The Verge](https://www.theverge.com/ai-artificial-intelligence/1063167/anthropic-claude-umber-finch-module-device-scanner) described the module as undocumented and credited developer WildVariable with uncovering it before Anthropic explained it. It also reported a backlash.
+
+Anthropic's help article concedes two points. The added code "led to confusion about what data we were collecting, and why." And "this code was broader than the test required, and could have allowed for access to data that we did not collect."
+
+That second sentence separates two things. Anthropic says the code could have reached more data, and it says that data was not collected.
+
+The help article contains no explicit apology. That came from Addy Osmani of Anthropic, [writing on X](https://x.com/addyosmani/status/2137782466043654191) on December 28: "I want to say that we're sorry." He wrote that the check "is something we should have been way more transparent about and the code was broader than it needed to be."
+
+He added: "You shouldn't have to rely on extra tools or scripts to understand how Claude is using your data."
+
+Anthropic has not promised to stop such checks. Osmani wrote: "We'll still need to test ways to prevent fraud and we'll find ways to be more transparent when we do."
+
+## Where things stand now
+
+Anthropic says the test is off for all users. It says it is deleting the collected data, except in limited circumstances where it is legally required to keep it, and that users don't need to do anything for the deletion.
+
+Anthropic says updating removes the inactive code. The versions it lists are:
+
+- 20.3155.2 on the default "stable" channel
+- 20.9373.0 or higher on "latest"
+- 19.39161.8 or higher on "staggered"
+
+The app updates automatically unless you use Linux or your organization manages updates. On Linux with apt, Anthropic gives this command:
+
+```bash
+sudo apt update && sudo apt upgrade
+```
+
+On a managed computer, ask IT.
+
+If you find a file named Umber Finch, Anthropic says that does not mean the check ran or that data was collected. The app created it when asking Anthropic's servers for permission to run the check.
+
+The iOS and Android apps also included code related to a similar test. Anthropic says those tests are off, the associated data is being deleted, and upcoming updates will remove the code.
+
+## The lawsuit
+
+That permission request also shows up in a court filing. On December 30, 2026, two paying Claude users filed a proposed class action, [Boswell and Downey v. Anthropic](https://www.hallattorneys.com/dockets/anthropic/01-complaint.pdf), in the Northern District of California.
+
+The complaint says that before running the check, the app "asked for permission. It asked Anthropic. It never asked the customer."
+
+These are allegations. [MACCUS reports](https://maccus.fr/en/claude-desktop-class-action/) that neither plaintiff can yet say whether their own computer was checked and that no judge has ruled on the claims. It found no public answer from Anthropic to the suit by Thursday.
+
+## "Did not read your chats" covers Umber Finch only
+
+Anthropic's statement about chats describes the Umber Finch test. It is not a statement about Claude Desktop in general, or about the separate matter below.
+
+Anthropic's [subprocessor list](https://trust.anthropic.com/subprocessors) names Sift, an outside company, for "Fraud and abuse detection" across all products except Claude for Government. The help article about Umber Finch does not mention Sift.
+
+Anthropic's [cookie table](https://privacy.claude.com/en/articles/10023541-what-cookies-does-anthropic-use) lists a security cookie named `__ssid`, lasting 13 months, among necessary cookies that cannot be refused. The table does not name Sift; [Sulat](https://news.sulat.com/2026/12/30/claude-desktop-sift/) identifies the cookie as Sift's.
+
+Sulat's author ran Sift's script on a blank test page with outgoing requests blocked, and reports:
+
+- The script tried to send 77 fields about the browser and device.
+- He found no code reading the microphone, camera, key presses, or mouse movements, and no evidence of malware.
+- Updating the app does not remove Sift.
+- The script loads from an anthropic.com address, so someone watching traffic would see Anthropic's name.
+
+He also notes that lots of companies do this kind of check.
+
+Then there is the chat title report. David Bellamy, an AI researcher, [published a saved request](https://github.com/DavidBellamy/claude-sift-beacon-evidence) from his Mac's Claude Desktop cache, dated September 11, 2026.
+
+His documentation says the request to Sift carried:
+
+- a private chat's title, about a personal health question
+- the chat's web address
+- account and session IDs
+- about 75 device and browser details
+
+The message text was not in it.
+
+[Sulat reproduced the behaviour](https://news.sulat.com/2026/12/31/claude-chat-titles-sift/) with Sift's script and a made-up chat on a test page. The title was included and the pretend message was not.
+
+The limits on this report are real. [The Next Web](https://thenextweb.com/news/claude-chat-titles-sift-mac-app-bellamy) says it cannot itself confirm the file came from Bellamy's computer unchanged, and that it found no public answer from Anthropic or Sift.
+
+It also reports that another user found 14 Sift requests on their own Mac from September 27 to December 30, none with a private chat's title or address. It adds that nobody has shown how many users were affected, what Sift kept, or whether titles are still sent.
+
+So the chat title report is backed by a published request and reproduced on a test page, but its scope is unknown. A title is not a message, but a title about a health question can still say a lot.
+
+## What a clear notice would cover
+
+This checklist is our suggestion, not an industry standard. Before a device check starts, an app should say:
+
+1. What it collects, and what it doesn't.
+2. Why it runs, and when.
+3. Which outside companies receive the data.
+4. How long the data is kept.
+5. Whether you can opt out.
+
+Anthropic's help article answers several of these for Umber Finch, but only after the test had ended.
+
+## What you can do
+
+These are our suggestions unless attributed:
+
+- **Update the app.** Anthropic says updating removes the inactive Umber Finch code.
+- **Know what updating doesn't do.** Sulat reports that updating does not remove Sift.
+- **Give sensitive chats a neutral name.** Sulat suggests renaming sensitive chats, though that does not pull back a title already sent.
+- **On a work computer, ask IT.** Anthropic says a personal plan used on a work device may have been included in the test, and managed machines may not update on their own.
+- **Clean up before you share.** Remove account and device identifiers from logs or screenshots before posting them.
+
+When you next judge an AI desktop app's privacy, ask what it does with your chats, then ask what it learns about your computer.
+
+[Subscribe to the newsletter](/subscribe)
