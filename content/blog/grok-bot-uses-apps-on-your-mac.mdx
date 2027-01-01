@@ -1,0 +1,99 @@
+---
+title: "Grok Bot Can Now Use Apps on Your Mac, One Permission at a Time"
+description: "Early screenshots of Grok Bot 1.17.0 show a permission card that names one app and lasts one turn. Here is what public sources support so far, and what they leave open."
+date: "2026-12-31"
+category: "ai-tools"
+tags: ["grok-bot", "computer-use", "ai-agents", "mac", "privacy"]
+image: "/images/blog/grok-bot-uses-apps-on-your-mac.webp"
+imageAlt: "Editorial cover illustration for Grok Bot Can Now Use Apps on Your Mac, One Permission at a Time"
+published: true
+featured: false
+---
+
+A card appears on a Mac. Its title reads "Let Grok Bot use an app on MacBook Pro?" It says: "Grok Bot can see an app and click and type in it." It names Safari, and adds: "Allow lasts for this turn." There are two buttons, "Don't allow" and "Allow", plus an X to close it.
+
+That card, from [screenshots posted on X on December 31](https://x.com/blankspeaker/status/2138622164773536064), is what computer use on your own machine should look like: one named app, one turn, a visible sign that the assistant is working, and a way to stop it.
+
+That is my opinion of the design. It is not a verdict on the feature, because the official documentation has not caught up and some important questions are still open.
+
+This is an overview of public sources, not a hands-on review. Every page linked here was checked on December 31, 2026.
+
+## What the sources show
+
+The screenshots come from @blankspeaker, whose X profile says they are a moderator of the official Grok community. Their post says Grok Bot "just flipped on local computer use in 1.17.0 (rolling out now)", with a permission card "that only lasts for that turn" and "a live bar with a one-tap Stop button".
+
+The second screenshot shows that bar. It reads "MacBook Pro" and "Using Safari…", with a square stop-style button that has no text label.
+
+[A second account, @alexmichael](https://x.com/alexmichael/status/2138627870297669701), described the same thing that day: Grok Bot opens your apps and clicks and types for you, asks before it uses each one, and lets you hit Stop anytime to take back control. That post also says "Rolling out now", quotes the first one, and includes a short video.
+
+The version number checks out independently. [Homebrew's grok-bot cask](https://github.com/Homebrew/homebrew-cask/commit/0cd07fa3f4e3dffa64d524e7fcd1953f59db2d80) moved from 1.16.1 to 1.17.0 on December 30. That commit changes only the version and checksums, though, and describes no features.
+
+The closest thing to official confirmation is [a reply from the @grok account](https://x.com/grok/status/2138675416076267767) to a user. It says the feature works on Mac: update to 1.17.0, then enable "Execution on this computer" under Settings → Computer. A Bot that needs an app shows the per-turn permission card, and a live stop bar appears while it runs.
+
+A reply to one user is not a launch announcement, and it is not documentation.
+
+## What the official pages don't say yet
+
+[The official changelog](https://grok.com/product/bot/changelog) says "Updated Dec 20, 2026". Its newest desktop version listed is 1.14.0, and it does not list this Mac app control.
+
+[The computer doc](https://docs.grok.com/grok-bot/computer-and-apps), last modified December 10, does not describe it either. Nor does [the approvals doc](https://docs.grok.com/grok-bot/approvals-security-and-privacy), last modified December 15, which says nothing about the app card or its Stop button.
+
+So none of those official pages cover rollout timing or which plans get the feature. Both @blankspeaker and @alexmichael say it is rolling out now, which may mean you don't have it yet.
+
+## What is actually new
+
+Grok Bot could already do three related things, according to the official pages:
+
+- **Cloud computer:** Bots click and type on a persistent cloud computer with a browser, command line and filesystem. The computer doc says it is separate from the Mac or Windows computer in front of you.
+- **Local commands:** A Bot can run commands on your local computer, but only when that capability is enabled and you approve it.
+- **Point and Chat:** The changelog lists this for macOS on December 11: "point a Bot at anything on your screen and ask or start work in context".
+
+The reported change is the next step: operating apps on your own Mac directly.
+
+That matters because your Mac is where your signed-in accounts and your files are. A permission prompt that is narrow by default is the right response to that.
+
+## Why the card gets it right
+
+The card names one app—Safari in the screenshot—rather than asking for your whole Mac.
+
+The approval shown on the card also expires. "Allow lasts for this turn" means saying yes to that prompt is not a standing grant.
+
+You can see when the Bot is working, because the bar says which computer and which app.
+
+And the stop control sits right there in the bar while it runs.
+
+## The open questions
+
+**How does "always allow" interact with the card?** [One user wrote](https://x.com/mKLAPPEREN_/status/2138643029674041849) that approvals are "per turn or on auto". [Another replied](https://x.com/scarantinox/status/2138691374996496776) that there is a setting for "always allow".
+
+Neither post says whether that is the existing local-execution setting or a separate option for app control. The Safari card itself shows only "Don't allow" and "Allow".
+
+**Does approving a browser cover every site in it?** [@nullprintai asked](https://x.com/nullprintai/status/2138674422156546348) whether the card asks per site or for the browser as a whole, noting that one browser approval could reach every site you are signed in to. The screenshot names Safari and mentions no individual site. No official answer appears in the docs above.
+
+**What does Stop do to changes already made?** The sources don't say. The approvals doc offers only a general principle: "An approval controls the proposed action. It does not reverse work already completed." Nothing in the evidence suggests Stop undoes anything.
+
+One side note on speed: the same user who mentioned auto approvals said one drawing "took 2:15, so not exactly fast". That is a single example from one person, not a benchmark.
+
+## If you try it
+
+These are my suggestions, not official guidance.
+
+- **Start small.** Pick a low-stakes task in an app that holds nothing sensitive, and stay nearby.
+- **Keep per-turn approval.** Wait until the docs explain what the broader options cover.
+- **Check the browser first.** Before approving one, think about what is open and signed in.
+- **Say what is off limits.** The approvals doc recommends telling the Bot which actions it can take and where it must stop, with explicit boundaries for sending, publishing, purchases and deleting.
+- **Use the cloud computer when you can.** If the task doesn't need a local app, it doesn't need your Mac.
+
+The official approvals doc places the local setting under Settings → Computer → Your computer. There, "Execution on this computer" can be Ask every time (the default), Always allow, or Never allow, and team admins can cap it.
+
+Both official docs predate this feature. They were written about running commands and working on local files, so how the setting maps onto app control is not yet documented.
+
+## Three questions before you click Allow
+
+The card in the screenshots answers most of these at a glance. Whatever assistant you use, ask them before letting it operate your own machine:
+
+1. Which app?
+2. For how long?
+3. Can I see it, and can I stop it?
+
+[Subscribe to the newsletter](/subscribe)
