@@ -1,0 +1,128 @@
+---
+title: "Grok 5 Beta: Who Can Use It, What It Costs, and How Good It Is"
+description: "Grok 5 is a big step up from Grok 4.7 and near the top in independent tests, but it doesn't lead overall and the beta is still limited. Here's what the public sources show."
+date: "2027-01-01"
+category: "ai-tools"
+tags: ["grok-5", "spacexsi", "ai-benchmarks", "ai-pricing", "llm"]
+image: "/images/blog/grok-5-beta-access-cost-benchmarks.webp"
+imageAlt: "Editorial cover illustration for Grok 5 Beta: Who Can Use It, What It Costs, and How Good It Is"
+published: true
+featured: false
+---
+
+In [Artificial Analysis testing](https://artificialanalysis.ai/articles/grok-5), Grok 5 at "high" effort and at "max" effort get the same score: 60 on its Intelligence Index. High costs $2.98 per task and max costs $6.97. High takes 4.8 minutes per task and [max takes 10.2](https://artificialanalysis.ai/models/grok-5).
+
+That is the same index score for less than half the cost and less than half the time.
+
+This comparison says a lot about the launch. Independent testing supports that Grok 5 is a big step up from Grok 4.7 and close to the top. It does not lead overall, and it is still a limited beta that most people cannot simply switch on. For those who do get in, the effort setting matters as much as the headline score.
+
+This is an overview of public sources, opened and checked on January 1, 2027. It is not a hands-on review.
+
+## What launched
+
+SpaceX Super Intelligence (SpaceXSI), [formerly xAI](https://siliconangle.com/2026/12/31/spacexsi-opens-grok-5-beta-claiming-top-results-on-spacex-and-tesla-engineering-tests/), [announced Grok 5 in beta](https://spacexsi.com/news/grok-5) on December 31, 2026. The company positions it as a model for coding, engineering and knowledge work.
+
+The company describes it as a 1.8-trillion-parameter looped transformer trained on 100 trillion tokens. Those figures are company-stated.
+
+"Looped" has a plain meaning. As [SiliconANGLE explains](https://siliconangle.com/2026/12/31/spacexsi-opens-grok-5-beta-claiming-top-results-on-spacex-and-tesla-engineering-tests/), a standard transformer passes data through each layer once. A looped design runs the same block of layers several times, adding processing depth from the same number of parameters.
+
+## Who can actually use it
+
+Access is narrower than some launch coverage suggests, and the sources disagree.
+
+The [official beta page](https://grok.com/grok-5-beta), as checked on January 1, says Grok 5 is now available in closed beta and coming soon to Ultra users, with a Request beta button.
+
+[9to5Mac reported](https://9to5mac.com/2026/12/31/grok-5-beta-access/) on December 31 that Ultra subscribers already have access, and that others can select Request beta and sign in with a Grok account. It also reports that beta testers can try the model in Grok Build.
+
+Those two accounts conflict. Until they agree, it is safer not to assume that buying Ultra gives immediate access. 9to5Mac puts Ultra at $200 a month on Grok.com.
+
+The API is tighter still. The [developer docs](https://docs.grok.com/developers/models) list `grok-5-beta` as limited to selected enterprise teams during the beta. For text, reasoning and code, they say to use Grok 4.7, or Grok 5 Beta if your team has beta access.
+
+## What it costs
+
+There are two separate prices: the subscription and the API.
+
+The subscription is the $200 a month Ultra plan reported by 9to5Mac, with the access caveat above.
+
+For the API, the [announcement](https://spacexsi.com/news/grok-5) lists:
+
+- $2 per million input tokens
+- $6 per million output tokens
+- $0.20 per million cached tokens
+
+Pricing is 50% off during the beta, and the [docs](https://docs.grok.com/developers/models) show the beta prices as $1 input and $3 output per million tokens.
+
+The announcement gives no beta end date, so the discount has no stated expiry. The company also says a long-context option will be available at 3x the standard price after the beta.
+
+Token prices are only part of the bill. The effort level shapes how much each task costs and how long it takes.
+
+## How good it is, independently
+
+[Artificial Analysis](https://artificialanalysis.ai/articles/grok-5) scores Grok 5 at 60 on its Intelligence Index, up 25 points from Grok 4.7. It describes that as in line with Gemini 4 Neon (xhigh) and behind only Anthropic and OpenAI models.
+
+[SiliconANGLE lists](https://siliconangle.com/2026/12/31/spacexsi-opens-grok-5-beta-claiming-top-results-on-spacex-and-tesla-engineering-tests/) the scores around it:
+
+| Model | Intelligence Index |
+| --- | --- |
+| Claude Opus 5.6 | 65 |
+| Claude Fable 5.2 | 62 |
+| GPT-6.3 Astra | 61 |
+| Grok 5 | 60 |
+| Gemini 4 Neon | 59 |
+
+So it is near the top, but not first.
+
+It does lead one category. Artificial Analysis ranks Grok 5 #1 on AA-Briefcase, its agentic knowledge work evaluation, at 1822 Elo. That is slightly ahead of Claude Sonnet 5.5 (max).
+
+The generational jump holds up on cost as well. At low, high and top effort, Artificial Analysis reports Grok 5 scoring 20 to 26 points higher than Grok 4.7 at 52 to 89% lower cost per task.
+
+## Why the effort setting matters
+
+Here is the [per-effort breakdown](https://artificialanalysis.ai/models/grok-5) behind the opening example:
+
+| Effort | Index score | Minutes per index task |
+| --- | --- | --- |
+| Max | 60 | 10.2 |
+| High | 60 | 4.8 |
+| Medium | 57 | 3.4 |
+| Low | 48 | 1.4 |
+
+Max adds 5.4 minutes per task over high and no index points. On cost, [high is 57% cheaper per task](https://artificialanalysis.ai/articles/grok-5), at $2.98 versus $6.97.
+
+Max is also slower than average for its tier. Artificial Analysis puts the median for models in a similar price tier at 8.3 minutes.
+
+One qualifier matters here. The same index score does not prove high and max perform equally on every task. An index is an aggregate, and individual tasks may still benefit from the extra effort.
+
+The drop-off is at the other end of the range. Medium gives up three points, and low gives up twelve.
+
+## What the company claims
+
+These figures all come from [SpaceXSI's own announcement](https://spacexsi.com/news/grok-5), not from independent testing.
+
+SpaceXSI says Grok 5 exceeds all publicly available models on its SpaceX and Tesla engineering benchmarks. On TeslaBench, it reports 85.3% for Grok 5 against 82.7% for Claude Opus 5.6.
+
+The same company table shows Grok 5 behind elsewhere:
+
+- **HLE-Diamond:** Claude Opus 5.6 leads, 75.9% to 60.2%.
+- **Terminal-Bench 4.1:** Claude Opus 5.6 leads, 73.7% to 67.7%.
+- **CodeBench 4.1:** GPT-6.3 Astra edges it, 67.7% to 67.5%.
+
+On cost, the company reports $4.27 per CodeBench 4.1 task for Grok 5, versus $15.62 for Claude Opus 5.6.
+
+SpaceXSI says more safety detail will come in a model card.
+
+The company's numbers and the independent ones broadly agree. Grok 5 is competitive and leads in specific areas, but not across the board.
+
+## Should you chase access now?
+
+What follows is editorial opinion, not something the sources state.
+
+If you build with models and the request form is open to you, applying costs little. The independent results are strong enough to justify testing it on your own work, which tells you more than any index.
+
+If you would be subscribing to Ultra only for Grok 5, it seems reasonable to wait until the official page and the reporting agree on who has access.
+
+If you depend on the API, the docs list beta access as limited to selected enterprise teams, so most teams will need to plan around Grok 4.7 for now.
+
+If you do get in, high effort looks like the sensible starting point. On the published numbers, max is worth reaching for only when a specific task shows it helps.
+
+[Subscribe to the newsletter](/subscribe)
