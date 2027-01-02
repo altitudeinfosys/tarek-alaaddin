@@ -1,0 +1,121 @@
+---
+title: "PewDiePie's Ajax: what the free local AI model's scores really show"
+description: "Ajax is a free AI agent model from PewDiePie, built on Qwen 3.5 9B. About half of its headline GAIA gain came from the app around it, not from the training."
+date: "2027-01-02"
+category: "ai-tools"
+tags: ["ajax", "pewdiepie", "qwen", "local-ai", "ai-agents"]
+image: "/images/blog/pewdiepie-ajax-local-ai-model.webp"
+imageAlt: "Editorial cover illustration for PewDiePie's Ajax: what the free local AI model's scores really show"
+published: true
+featured: false
+---
+
+Three numbers tell most of the story of Ajax, the free AI model PewDiePie has released: 26.2, 39.7 and 54.7.
+
+All three are scores on GAIA, a test of how well an AI assistant completes multi-step tasks such as looking things up. They come from the [Ajax model card](https://huggingface.co/pewdsiepie/Ajax-9B).
+
+The first two belong to the same untrained model running in two different apps. Only the third belongs to Ajax.
+
+So the jump from 26.2 to 54.7 is not all training. Moving the untrained model into the right app added 13.5 points. Training added another 15.0. The app accounts for a little under half of the total.
+
+Ajax shows that customizing an open model for one app can pay off. But the fair baseline is 39.7, not 26.2.
+
+## What Ajax is
+
+Ajax is a fine-tuned version of Qwen 3.5 9B, an open model. Fine-tuning means taking an existing model and training it further on examples of the job you want done.
+
+In this case the job is searching the web and carrying out tasks step by step, which is what "agent" means here. The model is released under the Apache 2.0 license.
+
+It was built for one app, Odysseus, which its [repository](https://github.com/odysseus-dev/odysseus) describes as a self-hosted AI workspace, licensed AGPL-3.0. The model card is blunt about this: "We don't recommend using Ajax in other apps, because it was trained specifically for the tools in Odysseus."
+
+According to [Tom's Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/pewdiepie-releases-uncensored-ai-model-he-trained-at-home-free-to-run-on-your-own-pc-youtuber-says-openai-banned-him-at-least-a-dozen-more-times), PewDiePie released Ajax on Dec. 31, about three months after first showing it. He trained it at home, called the training "such a nightmare", and credits "99.99%" to the Qwen team.
+
+## Where the points came from
+
+Here is the self-reported table from the model card. "Base" is Qwen 3.5 9B with its refusals removed but no training. It is not the untouched original.
+
+| Test | Base in OpenClaw | Base in Odysseus | Ajax | Ajax, 4-bit |
+| --- | --- | --- | --- | --- |
+| GAIA | 26.2 | 39.7 | 54.7 | 52.2 |
+| BrowseComp | 8.0 | 13.0 | 31.0 | 35.3 |
+| WideSearch (item F1) | 32.3 | 44.3 | 51.3 | 49.3 |
+
+OpenClaw is a different app. The first two columns change only the app, and the score moves every time.
+
+The split is not the same on every test. On BrowseComp, the app change added 5 of the 23 points. On WideSearch it added 12 of 19. "About half" is the GAIA figure, and Tom's Hardware reports that PewDiePie himself credits about half the GAIA gain to the app and half to training.
+
+One part of the setup in Odysseus is the [Ajax Router](https://huggingface.co/pewdsiepie/Ajax-Router), a tiny second model built on Qwen 3.5 0.8B that picks tools for Ajax. At each step it offers the 9B model the 8 best tools out of about 100.
+
+The training still added 15 points on GAIA. The [model card](https://huggingface.co/pewdsiepie/Ajax-9B) describes the method:
+
+- **Training data:** DeepSeek V4 Flash solved 98% of the 5,360 training rows, and only correct runs were kept.
+- **Fine-tuning:** three rounds of LoRA, a lightweight way to fine-tune.
+- **Reward training:** a final stage called GRPO on 336 tasks, with 8 tries each, rewarding right answers.
+
+## What the scores do not show
+
+**They are self-reported.** Tom's Hardware notes that PewDiePie ran his own tests. The evidence checked for this article includes no independent rerun of the scores.
+
+**GAIA helped pick the winner.** The [build notes](https://data.pewdiepie.com/how-ajax-was-made) say "GAIA was used to compare versions, never as training data." They also say three later attempts scored between 51 and 53%, so this version was the one released. Choosing the best of several versions with the same test may flatter the final number a little, even when nothing was trained on it.
+
+**The BrowseComp gain is smaller than it looks.** Tom's Hardware reports small print in PewDiePie's video saying some BrowseComp answers have leaked online. Without those, the score in Odysseus went from 9% to 17% instead of from 13% to 31%. That is almost double, but the gain is smaller.
+
+**The smaller builds have thinner evidence.** The 54.7 is over 4 passes. The 4-bit build, a compressed version that needs less memory, scored 52.2 over 3 passes. The build notes put the difference at -2.5 +/-4.3 and describe it as within the margin of error.
+
+Two builds for Macs and smaller cards were scored in a single pass: the [4-bit GGUF](https://huggingface.co/pewdsiepie/Ajax-9B-GGUF) got 49.7 and the [4-bit MLX](https://huggingface.co/pewdsiepie/Ajax-9B-MLX-4bit) got 48.3. The 8-bit GGUF was not scored. One pass is not enough to say these builds are worse, but it is not enough to say they match either.
+
+**A good score is not good memory.** Tom's Hardware quotes PewDiePie warning that the model "hallucinates a lot". He says it is too small to have a wide knowledge base and "needs to be able to search".
+
+## What it takes to run
+
+The [download page](https://data.pewdiepie.com/how-to-download) says the easiest route is inside Odysseus, which downloads Ajax, picks the version for your computer and starts it.
+
+The model card and the [Odysseus setup guide](https://github.com/odysseus-dev/odysseus/blob/main/website/setup.md) list these versions:
+
+| Version | Size | Meant for |
+| --- | --- | --- |
+| GPTQ 4-bit (recommended) | 11.9 GB | NVIDIA card with 24 GB |
+| Full size | 19.3 GB | 48 GB card |
+| GGUF | 5.8 or 9.8 GB | Macs and smaller cards |
+| MLX 4-bit | 7.5 GB | Apple silicon Macs; on 16 GB, only with other apps closed |
+| MLX 8-bit | 10.4 GB | Macs with 32 GB RAM or more |
+
+Each also needs a 0.35 GB adapter, which is included.
+
+The default instructions use Docker. Apple silicon Macs are the exception. The setup guide says to use the native macOS install there, because Docker on macOS cannot use the Metal GPU.
+
+Inside Odysseus, the guide says to open Cookbook, pick a version on the Ajax card (it marks the best fit first), download it, launch it, and make sure the chat is set to Agent.
+
+## What to lock down first
+
+Ajax is not a chatbot with the usual guardrails, and it can take actions on your computer.
+
+**Refusals are removed.** The download page says: "Ajax's refusal has been ablated for a freer, less restricted AI experience. Please use responsibly." The build notes say self-harm prompts were left out of that removal, "so the model still refuses those."
+
+That last part may not hold. Tom's Hardware reports that Heretic Eval Bench, an independent group, tested three released versions on Jan. 1 and that the refusal did not work. Do not count on the model to refuse anything.
+
+**On a native install, the agent can reach your files.** A sandbox is a sealed-off area where a program can run without touching the rest of your computer. The Docker install runs the agent's commands in one.
+
+The native Windows and macOS installs are different. The setup guide says that in a signed-in administrator's chat, the agent's Bash and Python commands run as your own user. They can reach all your files, including Odysseus's own data and logins. The setup guide says to turn this off under Settings > Agent Tools > Agent > Run commands without a sandbox.
+
+**Approval prompts are on by default.** In the default "Ask" setting, Agent mode waits for your approval in two cases. One is when it wants to do something your message did not announce. The other is when it wants to change, send, download or run something after reading outside text, such as a web page or an email.
+
+That second case matters because a web page can contain text written to steer an AI agent. Tom's Hardware reports that PewDiePie suggests enabling the prompt-injection guard in Odysseus's settings before use.
+
+Editorial advice, not fact:
+
+- On a native Mac or Windows install, turn off unsandboxed commands unless you need them.
+- Keep the default approval prompts.
+- Make it search rather than trust its memory.
+
+## Who should try it
+
+Ajax may be worth a look if you have the hardware, are willing to run Odysseus, and want a free agent that searches the web from your own machine. Inside that app, the combined result is what you get: 54.7 on GAIA for the full-size build by the maker's own tests.
+
+It is a poor fit if you want to drop a model into another app, since the model card advises against that. It is also a poor fit if you want answers from memory, or a model that declines harmful requests.
+
+The broader lesson is about the baseline. A small open model tuned for one app's tools gained 15 points on GAIA over the same model untuned in the same app. That is a real result, with the caveats above. It is about half of what the headline comparison suggests.
+
+If you want to follow this site, you can [subscribe here](/subscribe).
+
+*Sources were opened and checked on Jan. 2, 2027. The author has not tested Ajax.*
